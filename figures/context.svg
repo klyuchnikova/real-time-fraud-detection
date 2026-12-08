@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="360" viewBox="0 0 940 360">
+<rect width="940" height="360" rx="14" fill="#f6f8fb"/>
+<g font-family="DejaVu Sans,sans-serif" font-size="15" fill="#17293e">
+<circle cx="220" cy="329" r="6" fill="#146e75"/><text x="234" y="334">A · Q4 / f16</text>
+<circle cx="410" cy="329" r="6" fill="#4858b8"/><text x="424" y="334">B · Q4 / q8</text>
+<circle cx="600" cy="329" r="6" fill="#b95829"/><text x="614" y="334">C · Q8 / f16</text>
+<text x="24" y="35" font-size="18" font-weight="bold">До первого токена, мс</text>
+<text x="131.5" y="292" text-anchor="middle">94 ток.</text>
+<rect x="66.5" y="258.4749926462916" width="38" height="7.525007353708429" rx="3" fill="#146e75"/>
+<text x="85.5" y="250.47499264629158" font-size="12" text-anchor="middle">23.1</text>
+<rect x="112.5" y="258.1281298520537" width="38" height="7.871870147946326" rx="3" fill="#4858b8"/>
+<text x="131.5" y="250.12812985205366" font-size="12" text-anchor="middle">24.1</text>
+<rect x="158.5" y="258.04462750325786" width="38" height="7.955372496742169" rx="3" fill="#b95829"/>
+<text x="177.5" y="250.04462750325783" font-size="12" text-anchor="middle">24.4</text>
+<text x="346.5" y="292" text-anchor="middle">3162 ток.</text>
+<rect x="281.5" y="90.88865662588142" width="38" height="175.11134337411858" rx="3" fill="#146e75"/>
+<text x="300.5" y="82.88865662588142" font-size="12" text-anchor="middle">536.7</text>
+<rect x="327.5" y="81.0" width="38" height="185.0" rx="3" fill="#4858b8"/>
+<text x="346.5" y="73.0" font-size="12" text-anchor="middle">567.1</text>
+<rect x="373.5" y="103.85284885104295" width="38" height="162.14715114895705" rx="3" fill="#b95829"/>
+<text x="392.5" y="95.85284885104295" font-size="12" text-anchor="middle">497.0</text>
+<text x="489" y="35" font-size="18" font-weight="bold">Время на токен, мс</text>
+<text x="596.5" y="292" text-anchor="middle">94 ток.</text>
+<rect x="531.5" y="151.3618962281173" width="38" height="114.6381037718827" rx="3" fill="#146e75"/>
+<text x="550.5" y="143.3618962281173" font-size="12" text-anchor="middle">8.2</text>
+<rect x="577.5" y="148.36775796219902" width="38" height="117.63224203780098" rx="3" fill="#4858b8"/>
+<text x="596.5" y="140.36775796219902" font-size="12" text-anchor="middle">8.4</text>
+<rect x="623.5" y="98.47976495103549" width="38" height="167.5202350489645" rx="3" fill="#b95829"/>
+<text x="642.5" y="90.47976495103549" font-size="12" text-anchor="middle">12.0</text>
+<text x="811.5" y="292" text-anchor="middle">3162 ток.</text>
+<rect x="746.5" y="134.1453127527313" width="38" height="131.8546872472687" rx="3" fill="#146e75"/>
+<text x="765.5" y="126.14531275273129" font-size="12" text-anchor="middle">9.5</text>
+<rect x="792.5" y="127.4893019147865" width="38" height="138.5106980852135" rx="3" fill="#4858b8"/>
+<text x="811.5" y="119.4893019147865" font-size="12" text-anchor="middle">9.9</text>
+<rect x="838.5" y="81.0" width="38" height="185.0" rx="3" fill="#b95829"/>
+<text x="857.5" y="73.0" font-size="12" text-anchor="middle">13.3</text>
+</g></svg>

@@ -1,0 +1,4 @@
+load_tensors: offloaded 37/37 layers to GPU
+llama_context: flash_attn            = enabled
+llama_kv_cache:      CUDA0 KV buffer size =   918.00 MiB
+srv    load_model: initializing, n_slots = 3, n_ctx_slot = 4096, kv_unified = 'false'

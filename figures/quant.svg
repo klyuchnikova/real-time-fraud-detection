@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="360" viewBox="0 0 940 360">
+<rect width="940" height="360" rx="14" fill="#f6f8fb"/>
+<g font-family="DejaVu Sans,sans-serif" font-size="15" fill="#17293e">
+<circle cx="220" cy="329" r="6" fill="#146e75"/><text x="234" y="334">A · Q4 / f16</text>
+<circle cx="410" cy="329" r="6" fill="#4858b8"/><text x="424" y="334">B · Q4 / q8</text>
+<circle cx="600" cy="329" r="6" fill="#b95829"/><text x="614" y="334">C · Q8 / f16</text>
+<text x="24" y="35" font-size="18" font-weight="bold">Скорость генерации, ток/с</text>
+<text x="131.5" y="292" text-anchor="middle">94 ток.</text>
+<rect x="66.5" y="81.0" width="38" height="185.0" rx="3" fill="#146e75"/>
+<text x="85.5" y="73.0" font-size="12" text-anchor="middle">121.5</text>
+<rect x="112.5" y="85.70887547154697" width="38" height="180.29112452845303" rx="3" fill="#4858b8"/>
+<text x="131.5" y="77.70887547154697" font-size="12" text-anchor="middle">118.4</text>
+<rect x="158.5" y="139.40007497243903" width="38" height="126.59992502756097" rx="3" fill="#b95829"/>
+<text x="177.5" y="131.40007497243903" font-size="12" text-anchor="middle">83.2</text>
+<text x="346.5" y="292" text-anchor="middle">3162 ток.</text>
+<rect x="281.5" y="105.15589471592631" width="38" height="160.8441052840737" rx="3" fill="#146e75"/>
+<text x="300.5" y="97.15589471592631" font-size="12" text-anchor="middle">105.6</text>
+<rect x="327.5" y="112.88511796575565" width="38" height="153.11488203424435" rx="3" fill="#4858b8"/>
+<text x="346.5" y="104.88511796575565" font-size="12" text-anchor="middle">100.6</text>
+<rect x="373.5" y="151.3618962281173" width="38" height="114.6381037718827" rx="3" fill="#b95829"/>
+<text x="392.5" y="143.3618962281173" font-size="12" text-anchor="middle">75.3</text>
+<text x="489" y="35" font-size="18" font-weight="bold">Видеопамять, МиБ</text>
+<text x="596.5" y="292" text-anchor="middle">94 ток.</text>
+<rect x="531.5" y="133.25331125827816" width="38" height="132.74668874172184" rx="3" fill="#146e75"/>
+<text x="550.5" y="125.25331125827816" font-size="12" text-anchor="middle">4334.0</text>
+<rect x="577.5" y="157.6341059602649" width="38" height="108.3658940397351" rx="3" fill="#4858b8"/>
+<text x="596.5" y="149.6341059602649" font-size="12" text-anchor="middle">3538.0</text>
+<rect x="623.5" y="81.1225165562914" width="38" height="184.8774834437086" rx="3" fill="#b95829"/>
+<text x="642.5" y="73.1225165562914" font-size="12" text-anchor="middle">6036.0</text>
+<text x="811.5" y="292" text-anchor="middle">3162 ток.</text>
+<rect x="746.5" y="133.13079470198676" width="38" height="132.86920529801324" rx="3" fill="#146e75"/>
+<text x="765.5" y="125.13079470198676" font-size="12" text-anchor="middle">4338.0</text>
+<rect x="792.5" y="157.51158940397352" width="38" height="108.4884105960265" rx="3" fill="#4858b8"/>
+<text x="811.5" y="149.51158940397352" font-size="12" text-anchor="middle">3542.0</text>
+<rect x="838.5" y="81.0" width="38" height="185.0" rx="3" fill="#b95829"/>
+<text x="857.5" y="73.0" font-size="12" text-anchor="middle">6040.0</text>
+</g></svg>
