@@ -26,7 +26,7 @@ def unique(values):
 
 game = read('game/beacon.v5.json')
 validate('Adventure', game)
-validate('Adventure', read('game/backrooms.v3.json'))
+validate('Adventure', read('game/backrooms.v4.json'))
 scenes = unique([s['id'] for s in game['scenes']])
 facts, items, endings = (unique(game[k]) for k in ('facts', 'items', 'endings'))
 state = game['initial']

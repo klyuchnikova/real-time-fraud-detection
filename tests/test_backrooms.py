@@ -30,7 +30,6 @@ class ZeroFloor(unittest.TestCase):
         state = game["initial"]
         for action, target in [
             ("go", "exchange"),
-            ("wait", "operator"),
             ("go", "laundry"),
             ("go", "pool"),
             ("balance", "rim"),
@@ -61,7 +60,6 @@ class ZeroFloor(unittest.TestCase):
 
     def test_all_encounters_and_death(self):
         for room, target, verb in [
-            ("exchange", "operator", "speak"),
             ("pool", "basin", "step"),
         ]:
             state = dict(game["initial"], scene=room)
@@ -75,6 +73,26 @@ class ZeroFloor(unittest.TestCase):
                 self.assertEqual(outcome["effect"]["ending"], state["ending"])
             self.assertEqual(state["ending"], "lost")
             self.assertEqual(legal(game, state), [])
+
+    def test_optional_call_points_to_key(self):
+        _, room = play(game["initial"], "go", "exchange")
+        before = view(game, room)
+        self.assertNotIn("дышат", before["description"])
+        self.assertFalse(before["knowledge"])
+        _, ignored = play(room, "ignore", "phone")
+        self.assertNotIn("phone_tip", ignored["facts"])
+        self.assertEqual(view(game, ignored)["exits"], before["exits"])
+        options, semantic = candidates("Поднять телефон", game, room)
+        self.assertEqual(([a["id"] for a in options], semantic), (["answer"], False))
+        result, heard = play(room, "answer", "phone")
+        self.assertEqual(heard["hp"], room["hp"])
+        self.assertIn("дышат", result["effect"]["narrations"][0])
+        self.assertIn("налево", view(game, heard)["knowledge"][0])
+        left = candidates("налево", game, heard)[0][0]
+        _, coats = play(heard, left["id"], left["target"])
+        _, found = play(coats, "search", "coat")
+        self.assertIn("key", found["items"])
+        self.assertNotIn("answer", [a["id"] for a in legal(game, heard)])
 
     def test_signed_directions(self):
         for room in game["scenes"]:

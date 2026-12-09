@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = json.loads((ROOT / "game/beacon.v2.json").read_text())
 ADVENTURE = json.loads((ROOT / "game/beacon.v5.json").read_text())
-BACKROOMS = json.loads((ROOT / "game/backrooms.v3.json").read_text())
+BACKROOMS = json.loads((ROOT / "game/backrooms.v4.json").read_text())
 ADVENTURES = {g["id"]: g for g in (ADVENTURE, BACKROOMS)}
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 

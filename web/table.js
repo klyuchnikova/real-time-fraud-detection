@@ -8,7 +8,7 @@ const saved = () => el('adventure').value + '.run.' + player.user_id
 const selectionKey = () => 'table.adventure.' + player.user_id
 const stories = {
   beacon: {title:'Погасший маяк', revision:5, intro:'Из порта пришёл вызов по радио. В тумане к острову подходит шхуна.'},
-  backrooms: {title:'Backrooms · Нулевой этаж', revision:3, intro:'Последняя доставка смены. Клиент ждёт с пиццей на подземной парковке, у лифта.'}
+  backrooms: {title:'Backrooms · Нулевой этаж', revision:4, intro:'Последняя доставка смены. Клиент ждёт с пиццей на подземной парковке, у лифта.'}
 }
 async function api(path, method='GET', body) {
   const headers = {}, signature = [player?.user_id,path,JSON.stringify(body)].join('|')
