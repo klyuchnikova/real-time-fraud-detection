@@ -1,6 +1,4 @@
 const el = id => document.getElementById(id)
-const labels = {gate:'Калитка',hall:'Зал маяка',tower:'Фонарная башня',lockpick:'Отмычка',alarm:'Смотритель услышал шум',lens:'Найдена линза',saved:'Корабль спасён',late:'Сигнал запоздал'}
-const scenes = {gate:'У маяка заперта калитка. За оградой пахнет дымом.',hall:'Лестница ведёт к погасшему фонарю.',tower:'Ветер раскачивает фонарь. Вдали гудит корабль.'}
 let epoch = 0, player = null, rid = null, timer, busy = false
 const keys = new Map()
 const notice = text => {el('notice').textContent = text}
@@ -31,7 +29,7 @@ function session(user) {
   epoch++; clearTimeout(timer); keys.clear(); player=user; rid=null
   el('welcome').hidden=!!user; el('table').hidden=!user; el('account').hidden=!user
   el('player').textContent=user?.username || ''; el('pass').value=''; el('journal').replaceChildren()
-  el('sheet').replaceChildren(); el('words').value=''; el('move').hidden=true
+  el('sheet').replaceChildren(); el('reading').hidden=true; el('words').value=''; el('move').hidden=true
   el('scene').textContent='Берег'; el('description').textContent='Кораблю нужен сигнал с маяка.'
   el('start').hidden=false
   if(user) {rid=localStorage.getItem(saved()); if(rid) refresh()}
@@ -53,10 +51,10 @@ function entry(t) {
   const e=node('section','','entry')
   e.append(node('span',t.input.mode==='action'?'Действие':'Вопрос','meta'),node('p',t.input.text))
   if(t.proposal) {
-    e.append(node('strong',t.proposal.label+' · сложность '+t.proposal.dc),node('br',''),
+    e.append(node('strong',t.proposal.label+(t.proposal.dc===null?' · без броска':' · сложность '+t.proposal.dc)),node('br',''),
       decision(t,'confirm','Подтвердить'),decision(t,'cancel','Исправить',true),decision(t,'cancel','Отменить'))
   }
-  if(t.outcome) e.append(node('p','Бросок '+t.outcome.die+' + '+t.outcome.bonus+' = '+t.outcome.total+' · '+(t.outcome.success?'успех':'неудача')))
+  if(t.outcome && t.outcome.die!==null) e.append(node('p','Бросок '+t.outcome.die+' + '+t.outcome.bonus+' = '+t.outcome.total+' · '+(t.outcome.success?'успех':'неудача')))
   const statuses={queued:'Мастер обдумывает реплику…',applied:'Мастер описывает исход…',cancelled:'Действие отменено',stale:'Мир изменился. Отправьте реплику заново.',failed:'Ответ не получен. Попробуйте ещё раз.'}
   e.append(node('p',t.text || t.answer?.text || statuses[t.status] || ''))
   if(t.answer?.sources.length) e.append(node('small','Источники: '+t.answer.sources.join(', '),'meta'))
@@ -70,11 +68,17 @@ async function refresh() {
     const [world,turns]=await Promise.all([api('/runs/'+id),api('/runs/'+id+'/turns')])
     if(active!==epoch || rid!==id) return
     const state=world.state
-    el('start').hidden=!state.ending; el('start').textContent='Начать заново'
-    el('scene').textContent=labels[state.ending || state.scene]
-    el('description').textContent=scenes[state.scene]
-    const rows=[['Снаряжение',state.items],['Открытые сведения',state.facts]]
-    el('sheet').replaceChildren(...rows.flatMap(([label,ids])=>[node('dt',label),node('dd',ids.map(k=>labels[k]).join(' · ') || '—')]))
+    const v=world.view
+    el('start').hidden=!state.ending && world.revision>=2
+    el('start').textContent=world.revision<2?'Начать новую редакцию':'Новое приключение'
+    el('scene').textContent=v.ending || v.title
+    el('description').textContent=v.description
+    const rows=[['Герой',v.hero.name+' · '+v.hero.role],['История',v.hero.bio],['Задача',v.hero.goal],
+      ['Состояние',v.condition],['Ловкость',(state.dex>=0?'+':'')+state.dex],
+      ['В сумке',v.inventory.join(' · ') || 'Пусто'],['Открытые сведения',v.knowledge.join(' · ') || 'Пока нет']]
+    el('sheet').replaceChildren(...rows.flatMap(([label,value])=>[node('dt',label),node('dd',value)]))
+    el('reading').hidden=!v.reading
+    el('note').textContent=v.reading || ''
     el('journal').replaceChildren(...turns.map(entry)); el('move').hidden=!!state.ending
     if(turns.some(t=>['queued','applied'].includes(t.status))) timer=setTimeout(refresh,1000)
   } catch(e) {

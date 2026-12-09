@@ -7,7 +7,7 @@
 | qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf | dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db |
 | qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf | 539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a |
 
-Внутренний клиент render(task, payload) формирует один независимый запрос к POST /completion. Шаблон чата из GGUF применяется один раз. В запросе prompt, temperature=0, cache_prompt=true, n_predict и json_schema для типа ответа. Клиент проверяет завершённость JSON, затем схему и игровые ограничения.
+Внутренний клиент generate(kind, data) формирует один независимый запрос к POST /completion. Клиент один раз оборачивает инструкцию и JSON в шаблон ChatML Qwen. В запросе prompt, temperature=0, cache_prompt=true, n_predict и json_schema для типа ответа. Клиент проверяет завершённость JSON, затем схему и игровые ограничения.
 
 | Задача | Постоянная инструкция | Переменные поля | Выход и предел генерации |
 |---|---|---|---|

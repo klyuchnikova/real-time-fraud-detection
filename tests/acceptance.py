@@ -41,7 +41,7 @@ def exercise(application, database, process):
             return {k: data["choices"][0][k] for k in ("action", "target")}, {}
         if kind == "answer":
             return {"text": "Медный замок", "sources": ["lock"]}, {}
-        return {"text": "Калитка открылась."}, {}
+        return {"text": data["lines"][0]}, {}
 
     def job(t, kind, fn=fake):
         process(
@@ -57,7 +57,16 @@ def exercise(application, database, process):
         )
 
     def send(mode):
-        resp = submit(a, path + "/turns", {"mode": mode, "text": "Калитка"})
+        resp = submit(
+            a,
+            path + "/turns",
+            {
+                "mode": mode,
+                "text": "Вскрываю медный замок"
+                if mode == "action"
+                else "Как открыть калитку?",
+            },
+        )
         assert resp.status_code == 202, resp.text
         return resp.json()
 
@@ -84,7 +93,10 @@ def exercise(application, database, process):
     job(ts[0], "interpret")
     assert a.get(path).json()["version"] == 1
     assert a.get(endpoint(ts[0])).json()["outcome"] == applied["outcome"]
-    assert a.get(endpoint(ts[0])).json()["text"] == "Калитка открылась."
+    assert (
+        a.get(endpoint(ts[0])).json()["text"]
+        in applied["outcome"]["effect"]["narrations"]
+    )
     assert len(a.get(path + "/turns").json()) == 4
     print(
         "OK: accounts, isolated worlds, answer, cancel, stale, idempotency, duplicate jobs, persisted roll"

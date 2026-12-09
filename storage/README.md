@@ -7,7 +7,7 @@
 | Создать игру | Скопировать initial из adventures в runs |
 | Принять реплику | Прочитать runs.version, вставить turns и outbox, записать HTTP-ответ в requests |
 | Подготовить карточку | Проверить queued и версию под блокировкой, записать proposal и proposed |
-| Подтвердить | Заблокировать runs и turns, проверить версию и legal, сохранить outcome, runs.state, version+1, applied и задание narrate |
+| Подтвердить | Заблокировать строку runs, проверить версию и legal, сохранить outcome, runs.state, version+1, applied и задание narrate |
 | Записать рассказ | Условное обновление applied → narrated вместе с reply. Outcome сохраняется |
 | Прочитать историю | turns по run_id и seq. Отображение собирается по типу Turn |
 

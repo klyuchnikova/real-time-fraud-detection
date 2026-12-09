@@ -24,7 +24,7 @@ def unique(values):
     return set(values)
 
 
-game = read('game/beacon.v1.json')
+game = read('game/beacon.v2.json')
 validate('Adventure', game)
 scenes = unique([s['id'] for s in game['scenes']])
 facts, items, endings = (unique(game[k]) for k in ('facts', 'items', 'endings'))
@@ -79,25 +79,27 @@ unique(ops)
 print(f'{len(defs)} типов, {len(ops)} HTTP-операций, {len(examples)} примеров. Ход согласован.')
 
 scene_by_id = {s['id']: s for s in game['scenes']}
-pending = [(state['scene'], frozenset(state['facts']))]
+pending = [(state['scene'], frozenset(state['facts']), frozenset(state['items']))]
 visited = set()
 finals = set()
 while pending:
-    position, opened = pending.pop()
-    if (position, opened) in visited:
+    position, opened, carried = pending.pop()
+    if (position, opened, carried) in visited:
         continue
-    visited.add((position, opened))
+    visited.add((position, opened, carried))
     legal = [a for a in scene_by_id[position]['actions']
-             if set(a['requires']) <= opened and a['item'] in [None, *state['items']]]
+             if set(a['requires']) <= opened and not set(a.get('unless', [])) & opened
+             and a['item'] in [None, *carried]]
     assert legal, position
     for a in legal:
-        for die in range(1, 21):
-            effect = a['success' if die + state['dex'] >= a['dc'] else 'failure']
+        for effect in ([a['success']] if a['dc'] is None else [a['success'], a['failure']]):
+            assert set(effect.get('add_items', []) + effect.get('remove_items', [])) <= items
             if effect['ending']:
                 finals.add(effect['ending'])
             else:
-                pending.append((effect['scene'], opened.union(effect['add_facts'])))
-assert finals == endings and {pos for pos, _ in visited} == scenes
+                pending.append((effect['scene'], opened.union(effect['add_facts']),
+                                carried.union(effect.get('add_items', [])).difference(effect.get('remove_items', []))))
+assert finals == endings and {pos for pos, _, _ in visited} == scenes
 print('Все сцены и оба финала достижимы.')
 request = read('inference/interpret.example.json')
 Draft202012Validator(request['json_schema']).validate(choice)

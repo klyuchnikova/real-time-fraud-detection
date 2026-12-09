@@ -72,6 +72,29 @@
               "type": "null"
             }
           ]
+        },
+        "add_items": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "remove_items": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "narrations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
         }
       },
       "required": [
@@ -115,7 +138,10 @@
           }
         },
         "dc": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1,
           "maximum": 30
         },
@@ -124,6 +150,13 @@
         },
         "failure": {
           "$ref": "#/$defs/Effect"
+        },
+        "unless": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "required": [
@@ -154,6 +187,10 @@
           "items": {
             "$ref": "#/$defs/Action"
           }
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -248,6 +285,45 @@
           "items": {
             "$ref": "#/$defs/Chunk"
           }
+        },
+        "hero": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "role": {
+              "type": "string",
+              "minLength": 1
+            },
+            "bio": {
+              "type": "string",
+              "minLength": 1
+            },
+            "goal": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "name",
+            "role",
+            "bio",
+            "goal"
+          ],
+          "additionalProperties": false
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -289,6 +365,96 @@
         "user_id": {
           "type": "string",
           "format": "uuid"
+        },
+        "view": {
+          "type": "object",
+          "properties": {
+            "hero": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "role": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "bio": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "goal": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "role",
+                "bio",
+                "goal"
+              ],
+              "additionalProperties": false
+            },
+            "condition": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "inventory": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "knowledge": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "reading": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ending": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "hero",
+            "condition",
+            "title",
+            "description",
+            "inventory",
+            "knowledge",
+            "actions",
+            "reading",
+            "ending"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -371,7 +537,10 @@
           "minLength": 1
         },
         "dc": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1,
           "maximum": 30
         }
@@ -387,7 +556,10 @@
       "type": "object",
       "properties": {
         "die": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1,
           "maximum": 20
         },
@@ -397,7 +569,10 @@
           "maximum": 10
         },
         "total": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": -4,
           "maximum": 30
         },
@@ -504,18 +679,7 @@
               "maximum": 2147483647
             },
             "input": {
-              "allOf": [
-                {
-                  "$ref": "#/$defs/Input"
-                },
-                {
-                  "properties": {
-                    "mode": {
-                      "const": "question"
-                    }
-                  }
-                }
-              ]
+              "$ref": "#/$defs/Input"
             },
             "status": {
               "enum": [

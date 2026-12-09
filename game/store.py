@@ -2,6 +2,7 @@ import json
 from uuid import uuid4
 
 from fastapi import HTTPException
+from game.engine import view
 
 
 def run(cursor, run_id, user_id=None, lock=False):
@@ -27,6 +28,7 @@ def run(cursor, run_id, user_id=None, lock=False):
         revision=row[3],
         version=row[4],
         state=row[5],
+        view=view(row[6], row[5]),
     ), row[6]
 
 

@@ -53,34 +53,52 @@ def exercise():
 
     answer = wait(send("question", "Как открыть калитку?"), ["answered"])
     assert "watch" not in answer["answer"]["sources"] and call(path)["version"] == 0
-    proposal = send("action", "Вскрываю замок калитки отмычкой")
-    wait(proposal, ["proposed"])
-    assert call(proposal + "/cancel", {})["status"] == "cancelled"
-    for version, text in enumerate(
-        [
-            "Пробую отпереть калитку отмычкой",
-            "Обыскиваю шкаф в поисках линзы",
-            "Подаю сигнал колоколом",
-        ],
-        1,
-    ):
+
+    def choice(text, label):
         turn = send("action", text)
-        card = wait(turn, ["proposed"])
+        card = wait(turn, ["proposed", "clarify"])
+        if card["status"] == "clarify":
+            assert label in call(path)["view"]["actions"]
+            turn = send("action", label)
+            card = wait(turn, ["proposed"])
+        assert card["proposal"]["label"] == label
+        return turn
+
+    def apply(text, label):
+        version = call(path)["version"]
+        turn = choice(text, label)
         key = uuid4()
         outcome = call(turn + "/confirm", {}, key)
         assert call(turn + "/confirm", {}, key) == outcome
         narrated = wait(turn, ["narrated"])
-        assert (
-            narrated["outcome"] == outcome["outcome"]
-            and call(path)["version"] == version
-        )
-        print(
-            card["proposal"]["label"],
-            outcome["outcome"]["total"],
-            narrated["text"],
-            flush=True,
-        )
-    assert call(path)["state"]["ending"] in ("saved", "late")
+        assert narrated["text"] in outcome["outcome"]["effect"]["narrations"]
+        assert call(path)["version"] == version + 1
+        print(label, narrated["text"], flush=True)
+        return call(path)
+
+    gate = "Вскрыть замок калитки"
+    proposal = choice("Попробовать открыть замок отмычкой", gate)
+    assert call(proposal + "/cancel", {})["status"] == "cancelled"
+    world = apply("Попробовать вскрыть замок снова", gate)
+    if world["state"]["scene"] == "gate":
+        assert gate in world["view"]["actions"] and "alarm" in world["state"]["facts"]
+        world = apply("Позвать смотрительницу", "Позвать смотрительницу")
+    assert world["state"]["scene"] == "hall"
+    assert wait(send("action", "Попробовать вскрыть замок снова"), ["clarify"])
+    answer = wait(send("question", "Какие действия мне доступны?"), ["answered"])[
+        "answer"
+    ]["text"]
+    assert "шкаф" in answer and "замок" not in answer
+    world = apply("Обыскиваю шкаф в поисках линзы", "Обыскать шкаф с линзами")
+    assert world["state"]["scene"] == "hall" and "note" in world["state"]["items"]
+    assert (
+        wait(send("action", "Прочитать записку"), ["answered"])["answer"]["text"]
+        == world["view"]["reading"]
+    )
+    world = apply("Подняться по лестнице к фонарю", "Подняться по лестнице к фонарю")
+    assert world["state"]["scene"] == "tower"
+    world = apply("Подаю сигнал колоколом", "Подать сигнал колоколом")
+    assert world["state"]["ending"] in ("saved", "late")
 
 
 if __name__ == "__main__":

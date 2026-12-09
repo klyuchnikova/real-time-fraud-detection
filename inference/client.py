@@ -11,9 +11,9 @@ from telemetry.events import span, ttft, tokens
 LIMITS = {"answer": 192, "interpret": 96, "narrate": 160}
 COMMON = "Ты ведущий текстового приключения. Пиши по-русски. Верни один JSON."
 PROMPTS = {
-    "interpret": 'Сопоставь реплику с одной из доступных пар action и target по смыслу. Для другой цели, невозможного или неоднозначного действия верни {"clarify":"Уточняющий вопрос"}. Не подбирай ближайшее действие вопреки намерению.',
-    "answer": 'Ответь на вопрос по открытым фактам. Если сведений мало, скажи об этом. В sources включай только ID использованных источников. Формат {"text":"ответ","sources":["id"]}.',
-    "narrate": 'Опиши результат совершённого действия двумя короткими фразами. Сохрани исход и последствия. Формат {"text":"рассказ"}.',
+    "interpret": 'Учитывай сцену и снаряжение. Возвращай action и target из choices только если игрок намерен выполнить именно это действие. Узнавай перефразирования: «дёргаю верёвку» означает звонить в колокол, если верёвка относится к колоколу. Для другой цели, невозможного или неоднозначного действия верни {"clarify":"Уточняющий вопрос"}. Не подбирай ближайшее действие вопреки намерению.',
+    "answer": 'Выбери из sources фрагмент, который отвечает на вопрос в текущей сцене. Верни его текст и ID. Если ответа там нет, выбери ответ о нехватке сведений. Формат {"text":"ответ","sources":["id"]}.',
+    "narrate": 'Выбери один из авторских вариантов lines для уже состоявшегося исхода. Скопируй его дословно. Формат {"text":"рассказ"}.',
 }
 
 
@@ -34,27 +34,42 @@ def output_schema(kind, data):
             + [
                 {
                     "type": "object",
-                    "properties": {"clarify": {"type": "string", "minLength": 1}},
+                    "properties": {
+                        "clarify": {"const": data["clarification"]}
+                        if "clarification" in data
+                        else {"type": "string", "minLength": 1}
+                    },
                     "required": ["clarify"],
                     "additionalProperties": False,
                 }
             ]
         }
     if kind == "answer":
-        ids = [c["id"] for c in data["sources"]]
-        sources = (
-            {"type": "array", "items": {"type": "string", "enum": ids}}
-            if ids
-            else {"type": "array", "maxItems": 0, "items": {"type": "string"}}
-        )
+        options = [(s["text"], [s["id"]]) for s in data["sources"]]
+        options.append(("В открытых сведениях об этом ничего нет.", []))
         return {
-            **DEFS["Answer"],
-            "properties": {
-                "text": {"type": "string", "minLength": 1},
-                "sources": sources,
-            },
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "text": {"const": text},
+                        "sources": {
+                            "type": "array",
+                            "minItems": len(ids),
+                            "maxItems": len(ids),
+                            "items": {"const": ids[0]} if ids else {"type": "string"},
+                        },
+                    },
+                    "required": ["text", "sources"],
+                    "additionalProperties": False,
+                }
+                for text, ids in options
+            ]
         }
-    return DEFS["Narrative"]
+    return {
+        **DEFS["Narrative"],
+        "properties": {"text": {"type": "string", "enum": data["lines"]}},
+    }
 
 
 def post(path, body):

@@ -127,7 +127,12 @@ def routes(database, current):
                 )
                 return 409, dict(code="stale", message="Мир изменился")
             outcome, state = resolve(
-                game, world["state"], record["proposal"], 1 + secrets.randbelow(20)
+                game,
+                world["state"],
+                record["proposal"],
+                1 + secrets.randbelow(20)
+                if record["proposal"]["dc"] is not None
+                else None,
             )
             c.execute(
                 "UPDATE runs SET version=version+1,state=%s WHERE id=%s",

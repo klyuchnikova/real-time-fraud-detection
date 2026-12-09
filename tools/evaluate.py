@@ -15,7 +15,12 @@ def context(place, facts):
     return dict(
         adventure=game["id"],
         revision=game["version"],
-        state=dict(game["initial"], scene=place, facts=facts),
+        state=dict(
+            game["initial"],
+            scene=place,
+            facts=facts,
+            items=["lockpick"] + (["lens"] if "lens" in facts else []),
+        ),
     )
 
 
@@ -71,7 +76,9 @@ def evaluate(label, output, rag, history_test=False):
     narrative, stats = generate(
         "narrate",
         dict(
-            action="Вскрыть калитку", outcome={"die": 14, "success": True}, scene="Зал"
+            action="Вскрыть калитку",
+            lines=game["scenes"][0]["actions"][0]["success"]["narrations"],
+            scene="Мастерская",
         ),
     )
     assert narrative["text"]

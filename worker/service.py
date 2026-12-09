@@ -8,7 +8,8 @@ from jsonschema import ValidationError, validate
 from kafka import KafkaConsumer, KafkaProducer
 from prometheus_client import start_http_server
 
-from game.engine import DEFS, legal, propose, scene
+from game.engine import DEFS, propose, scene, view
+from game.language import matches, local_answer, clarification, normalized
 from game.store import run, turns
 from inference.client import generate
 from retrieval.search import search
@@ -54,29 +55,45 @@ def relay():
 def payload(kind, world, game, turn, history, lookup=search):
     state = world["state"]
     if kind == "interpret":
+        text = turn["input"]["text"]
+        public = view(game, state)
         return dict(
-            text=turn["input"]["text"],
-            choices=sorted(
-                [
-                    dict(action=a["id"], target=a["target"], label=a["label"])
-                    for a in legal(game, state)
-                ],
-                key=lambda c: (c["action"], c["target"]),
-            ),
+            scene=public["title"],
+            situation=public["description"],
+            inventory=public["inventory"],
+            available=public["actions"],
+            text=text,
+            choices=[
+                dict(action=a["id"], target=a["target"], label=a["label"])
+                for a in matches(text, game, state)
+            ],
+            clarification=clarification(game, state, text),
         )
     if kind == "answer":
         text = turn["input"]["text"]
+        public = view(game, state)
         return dict(
             question=text,
-            scene=scene(game, state)["description"],
-            facts=state["facts"],
-            items=state["items"],
+            scene=public["description"],
+            hero=public["hero"]["name"],
+            inventory=public["inventory"],
+            available=public["actions"],
+            facts=public["knowledge"],
             sources=lookup(world, text),
-            history=history[-2:],
         )
     outcome = turn["outcome"]
-    dest = scene(game, dict(scene=outcome["effect"]["scene"]))["description"]
-    return dict(action=turn["input"]["text"], outcome=outcome, scene=dest)
+    effect = outcome["effect"]
+    destination = scene(game, dict(scene=effect["scene"]))["description"]
+    lines = effect.get("narrations") or [
+        ("Проверка пройдена. " if outcome["success"] else "Проверка провалена. ")
+        + destination
+    ]
+    return dict(
+        action=turn["input"]["text"],
+        success=outcome["success"],
+        scene=destination,
+        lines=lines,
+    )
 
 
 def process(job, generator=generate, lookup=search):
@@ -100,19 +117,6 @@ def process(job, generator=generate, lookup=search):
         )
         base, created, updated, proposal = c.fetchone()
         history = []
-        if kind == "answer":
-            c.execute(
-                "SELECT input,reply FROM turns WHERE run_id=%s AND seq<(SELECT seq FROM turns WHERE id=%s) "
-                "AND status IN ('answered','narrated') ORDER BY seq DESC LIMIT 2",
-                (rid, tid),
-            )
-            history = [
-                dict(
-                    player=i["text"],
-                    master=r.get("text") or r.get("answer", {}).get("text", ""),
-                )
-                for i, r in reversed(c.fetchall())
-            ]
     status = "stale"
     reply = None
     card = None
@@ -120,11 +124,33 @@ def process(job, generator=generate, lookup=search):
     if kind == "narrate" or world["version"] == base:
         for attempt in range(3):
             try:
+                direct = (
+                    local_answer(
+                        game,
+                        world["state"],
+                        turn["input"]["text"],
+                        action=kind == "interpret",
+                    )
+                    if kind != "narrate"
+                    else None
+                )
+                if direct:
+                    status, reply = "answered", {"answer": direct}
+                    break
                 data = payload(kind, world, game, turn, history, lookup)
                 if kind == "narrate":
                     data["action"] = proposal["label"]
                 if kind == "interpret" and not data["choices"]:
-                    output = {"clarify": "В этой сцене нет доступного действия."}
+                    output = {"clarify": data["clarification"]}
+                elif (
+                    kind == "interpret"
+                    and len(data["choices"]) == 1
+                    and normalized(data["text"])
+                    == normalized(data["choices"][0]["label"])
+                ):
+                    output = {
+                        key: data["choices"][0][key] for key in ("action", "target")
+                    }
                 else:
                     output, stats = generator(kind, data)
                 if kind == "answer":
@@ -156,11 +182,7 @@ def process(job, generator=generate, lookup=search):
                 elif kind == "narrate":
                     status, reply = (
                         "narrated",
-                        {
-                            "text": "Проверка пройдена."
-                            if turn["outcome"]["success"]
-                            else "Проверка провалена."
-                        },
+                        {"text": data["lines"][0]},
                     )
                 else:
                     status, reply = "failed", {"reason": "inference_unavailable"}

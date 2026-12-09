@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ADVENTURE = json.loads((ROOT / "game/beacon.v1.json").read_text())
+ADVENTURE = json.loads((ROOT / "game/beacon.v2.json").read_text())
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 
 
@@ -17,6 +17,7 @@ def legal(game, state):
         a
         for a in scene(game, state)["actions"]
         if set(a["requires"]) <= set(state["facts"])
+        and not set(a.get("unless", [])) & set(state["facts"])
         and a["item"] in [None, *state["items"]]
     ]
 
@@ -40,18 +41,57 @@ def propose(game, state, choice):
 
 
 def resolve(game, state, proposal, die):
-    if proposal != propose(game, state, proposal["choice"]) or not 1 <= die <= 20:
-        raise ValueError("invalid_roll")
+    if proposal != propose(game, state, proposal["choice"]):
+        raise ValueError("invalid_proposal")
     action = select(game, state, proposal["choice"])
-    total = die + state["dex"]
-    success = total >= action["dc"]
+    if action["dc"] is None:
+        die, bonus, total, success = None, 0, None, True
+    else:
+        if not isinstance(die, int) or not 1 <= die <= 20:
+            raise ValueError("invalid_roll")
+        bonus = state["dex"]
+        total = die + bonus
+        success = total >= action["dc"]
     effect = action["success" if success else "failure"]
-    outcome = dict(
-        die=die, bonus=state["dex"], total=total, success=success, effect=effect
-    )
+    outcome = dict(die=die, bonus=bonus, total=total, success=success, effect=effect)
+    items = list(dict.fromkeys(state["items"] + effect.get("add_items", [])))
     return outcome, dict(
         state,
         scene=effect["scene"],
+        items=[i for i in items if i not in effect.get("remove_items", [])],
         ending=effect["ending"],
         facts=sorted(set(state["facts"]).union(effect["add_facts"])),
+    )
+
+
+def view(game, state):
+    location = scene(game, state)
+    labels = game.get("labels", ADVENTURE["labels"])
+    found_lens = (
+        "lens" in state["facts"]
+        and "lens" not in state["items"]
+        and game["version"] == 1
+    )
+    items = state["items"] + (["lens"] if found_lens else [])
+    condition = "Промокла на вахте, руки уверенно держат инструмент."
+    if "alarm" in state["facts"] and game["version"] >= 2:
+        condition = "Пальцы озябли после возни с замком. Отмычки целы."
+    ending = labels.get(state["ending"])
+    if ending:
+        condition = "Вахта окончена. " + ending + "."
+    return dict(
+        hero=game.get("hero", ADVENTURE["hero"]),
+        condition=condition,
+        title=location.get(
+            "title",
+            {"gate": "Калитка", "hall": "Зал маяка", "tower": "Фонарная башня"}.get(
+                state["scene"], state["scene"]
+            ),
+        ),
+        description=location["description"],
+        inventory=[labels[i] for i in items],
+        knowledge=[labels[f] for f in state["facts"] if f != "lens"],
+        actions=[a["label"] for a in legal(game, state)],
+        reading=game.get("note") if "note" in items else None,
+        ending=ending,
     )

@@ -19,13 +19,17 @@ class Rules(unittest.TestCase):
             out, state = resolve(game, self.initial, self.card, die)
             self.assertEqual(
                 (state["scene"], state["facts"], out["success"]),
-                ("hall", facts, passed),
+                ("hall" if passed else "gate", facts, passed),
             )
             self.assertEqual(self.initial["scene"], "gate")
 
     def test_pair_grammar(self):
         for facts, allowed in [([], ["signal"]), (["lens"], ["repair", "signal"])]:
-            state = dict(self.tower, facts=facts)
+            state = dict(
+                self.tower,
+                facts=facts,
+                items=["lockpick"] + (["lens"] if facts else []),
+            )
             actions = legal(game, state)
             self.assertEqual([a["id"] for a in actions], allowed)
             choices = [dict(action=a["id"], target=a["target"]) for a in actions]
@@ -41,10 +45,71 @@ class Rules(unittest.TestCase):
 
     def test_sources(self):
         for ids in [[], ["lock"]]:
-            schema = output_schema("answer", dict(sources=[{"id": i} for i in ids]))
-            validate({"text": "Ответ", "sources": ids}, schema)
+            schema = output_schema(
+                "answer",
+                dict(sources=[{"id": i, "text": "Известный факт"} for i in ids]),
+            )
+            validate(
+                {
+                    "text": "Известный факт"
+                    if ids
+                    else "В открытых сведениях об этом ничего нет.",
+                    "sources": ids,
+                },
+                schema,
+            )
             with self.assertRaises(ValidationError):
-                validate({"text": "Ответ", "sources": ["watch"]}, schema)
+                validate({"text": "Герой нашёл записку", "sources": ids}, schema)
+
+    def test_gate_retry_and_note(self):
+        from game.language import local_answer, matches
+        from game.engine import view
+
+        out, gate = resolve(game, self.initial, self.card, 4)
+        self.assertEqual((out["total"], gate["scene"]), (6, "gate"))
+        self.assertEqual(
+            [a["id"] for a in matches("Попробовать вскрыть замок снова", game, gate)],
+            ["pick"],
+        )
+        self.assertIn(
+            "Вскрыть замок",
+            local_answer(game, gate, "Какие действия мне доступны?")["text"],
+        )
+        self.assertNotIn(
+            "шкаф", local_answer(game, gate, "Какие действия мне доступны?")["text"]
+        )
+        self.assertIsNone(view(game, gate)["reading"])
+        _, hall = resolve(game, gate, self.card, 14)
+        self.assertEqual(matches("Попробовать вскрыть замок снова", game, hall), [])
+        options = local_answer(game, hall, "Какие действия мне доступны?")["text"]
+        self.assertIn("шкаф", options)
+        self.assertNotIn("замок", options)
+        card = propose(game, hall, {"action": "search", "target": "cabinet"})
+        out, found = resolve(game, hall, card, 17)
+        self.assertEqual(found["scene"], "hall")
+        self.assertEqual(found["items"], ["lockpick", "lens", "note"])
+        self.assertEqual(
+            local_answer(game, found, "Прочитать записку", action=True)["text"],
+            game["note"],
+        )
+        self.assertEqual(
+            local_answer(game, found, "Что написано в записке?")["text"], game["note"]
+        )
+        self.assertEqual(matches("Ищу линзу в шкафу", game, found), [])
+        out, tower = resolve(
+            game,
+            found,
+            propose(game, found, {"action": "climb", "target": "stairs"}),
+            None,
+        )
+        self.assertIsNone(out["die"])
+        self.assertEqual(tower["scene"], "tower")
+        lines = out["effect"]["narrations"]
+        with self.assertRaises(ValidationError):
+            validate(
+                {"text": "Ника получила ключ."},
+                output_schema("narrate", {"lines": lines}),
+            )
 
     def test_prompt_visibility(self):
         data = payload(
