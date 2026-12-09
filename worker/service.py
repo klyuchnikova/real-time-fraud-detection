@@ -78,6 +78,7 @@ def payload(kind, world, game, turn, lookup=search):
             question=text,
             scene=public["description"],
             visible_answers=[
+                *([public["briefing"]] if "briefing" in public else []),
                 public["hero"]["bio"],
                 public["hero"]["goal"],
                 public["condition"],

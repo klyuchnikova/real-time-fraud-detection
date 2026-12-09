@@ -2,7 +2,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ADVENTURE = json.loads((ROOT / "game/beacon.v2.json").read_text())
+LEGACY = json.loads((ROOT / "game/beacon.v2.json").read_text())
+ADVENTURE = json.loads((ROOT / "game/beacon.v3.json").read_text())
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 
 
@@ -66,7 +67,7 @@ def resolve(game, state, proposal, die):
 
 def view(game, state):
     location = scene(game, state)
-    labels = game.get("labels", ADVENTURE["labels"])
+    labels = game.get("labels", LEGACY["labels"])
     found_lens = (
         "lens" in state["facts"]
         and "lens" not in state["items"]
@@ -77,10 +78,22 @@ def view(game, state):
     if "alarm" in state["facts"] and game["version"] >= 2:
         condition = "Пальцы озябли после возни с замком. Отмычки целы."
     ending = labels.get(state["ending"])
+    description = next(
+        (
+            o["description"]
+            for o in location.get("observations", [])
+            if o["fact"] in state["facts"]
+        ),
+        location["description"],
+    )
     if ending:
-        condition = "Вахта окончена. " + ending + "."
+        condition = "Вахта окончена."
+        description = game.get("ending_descriptions", {}).get(
+            state["ending"], ending + "."
+        )
     return dict(
-        hero=game.get("hero", ADVENTURE["hero"]),
+        **({"briefing": game["briefing"]} if "briefing" in game else {}),
+        hero=game.get("hero", LEGACY["hero"]),
         condition=condition,
         title=location.get(
             "title",
@@ -88,7 +101,7 @@ def view(game, state):
                 state["scene"], state["scene"]
             ),
         ),
-        description=location["description"],
+        description=description,
         inventory=[labels[i] for i in items],
         knowledge=[labels[f] for f in state["facts"] if f != "lens"],
         actions=[a["label"] for a in legal(game, state)],

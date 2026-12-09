@@ -7,7 +7,6 @@ INTENTS = {
         r"зам[ок]|замк|калитк|отмыч|скважин",
         r"откр|отпер|отпир|вскр|взлом|взламы|ковыр|проверн",
     ),
-    "call": (r"смотрител|хозяйк", r"позв|зов|зват|оклик|зва|крик|попрос"),
     "search": (
         r"шкаф|полк|запасн.{0,12}стекл|линз",
         r"обыск|обыщ|обыс|осмотр|осматр|ищу|ищем|искать|поищ|найти|провер|поиск",
@@ -26,6 +25,11 @@ OPTIONS = r"доступн|вариант|что (?:я |мне )?(?:могу|м�
 READ = r"проч|чита|читать|написан|текст|содерж|что (?:в|на) "
 NOTE = r"записк|карточк|письм"
 NEGATIVE = r"\b(?:не|вместо|кроме)\b"
+LOOK = re.compile(
+    r"(?:я )?(?:(?:хочу|пытаюсь|решаю|попробую) )?"
+    r"(?:(?:внимательно )?(?:осмотреться|осматриваюсь|осмотрюсь|оглядеться|оглядываюсь|оглянусь)"
+    r"(?: вокруг| по сторонам| получше)?|(?:посмотреть|смотреть|смотрю|гляжу) (?:вокруг|по сторонам))"
+)
 
 
 def normalized(text):
@@ -46,8 +50,10 @@ def candidates(text, game, state):
     exact = [a for a in available if normalized(a["label"]) == phrase]
     if exact:
         return exact, False
-    mentioned = {k for k, (target, _) in INTENTS.items() if re.search(target, phrase)}
-    recognized = {k for k in mentioned if re.search(INTENTS[k][1], phrase)}
+    called = r"механик" if game["version"] >= 3 else r"смотрител|хозяйк"
+    intents = dict(INTENTS, call=(called, r"позв|зов|зват|оклик|зва|крик|попрос"))
+    mentioned = {k for k, (target, _) in intents.items() if re.search(target, phrase)}
+    recognized = {k for k in mentioned if re.search(intents[k][1], phrase)}
     if recognized and not re.search(NEGATIVE, phrase):
         return (
             [a for a in available if a["id"] in recognized]
@@ -61,7 +67,9 @@ def local_answer(game, state, text, action=False):
     phrase = normalized(text)
     public = view(game, state)
     answer = None
-    if re.search(NOTE, phrase) and (re.search(READ, phrase) or not action):
+    if LOOK.fullmatch(phrase):
+        answer = public["description"]
+    elif re.search(NOTE, phrase) and (re.search(READ, phrase) or not action):
         answer = (
             public["reading"]
             or "У Ники сейчас нет записки или карточки, которую можно прочесть."
@@ -69,7 +77,7 @@ def local_answer(game, state, text, action=False):
     elif not action:
         if re.search(OPTIONS, phrase):
             answer = (
-                "Сейчас можно: " + "; ".join(public["actions"]) + "."
+                "Можно осмотреться. Доступные действия: " + "; ".join(public["actions"]) + "."
                 if public["actions"]
                 else "Приключение завершено."
             )

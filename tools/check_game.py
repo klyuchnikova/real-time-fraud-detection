@@ -51,6 +51,13 @@ def exercise():
         turn = call(path + "/turns", dict(mode=mode, text=text))
         return path + "/turns/" + turn["turn_id"]
 
+    def look():
+        before = call(path)
+        turn = wait(send("action", "Осмотреться"), ["answered"])
+        assert turn["answer"] == {"text": before["view"]["description"], "sources": []}
+        assert call(path) == before
+
+    look()
     answer = wait(send("question", "Как открыть калитку?"), ["answered"])
     assert "watch" not in answer["answer"]["sources"] and call(path)["version"] == 0
 
@@ -82,8 +89,9 @@ def exercise():
     world = apply("Попробовать вскрыть замок снова", gate)
     if world["state"]["scene"] == "gate":
         assert gate in world["view"]["actions"] and "alarm" in world["state"]["facts"]
-        world = apply("Позвать смотрительницу", "Позвать смотрительницу")
+        world = apply("Позвать механика", "Позвать механика")
     assert world["state"]["scene"] == "hall"
+    look()
     assert wait(send("action", "Попробовать вскрыть замок снова"), ["clarify"])
     answer = wait(send("question", "Какие действия мне доступны?"), ["answered"])[
         "answer"
@@ -97,6 +105,7 @@ def exercise():
     )
     world = apply("Подняться по лестнице к фонарю", "Подняться по лестнице к фонарю")
     assert world["state"]["scene"] == "tower"
+    look()
     world = apply("Подаю сигнал колоколом", "Подать сигнал колоколом")
     assert world["state"]["ending"] in ("saved", "late")
 

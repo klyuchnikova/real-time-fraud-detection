@@ -191,6 +191,27 @@
         "title": {
           "type": "string",
           "minLength": 1
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fact": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "fact",
+              "description"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -324,6 +345,17 @@
         "note": {
           "type": "string",
           "minLength": 1
+        },
+        "briefing": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ending_descriptions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "required": [
@@ -441,6 +473,10 @@
                 "string",
                 "null"
               ]
+            },
+            "briefing": {
+              "type": "string",
+              "minLength": 1
             }
           },
           "required": [

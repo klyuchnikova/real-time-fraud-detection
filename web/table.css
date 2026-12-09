@@ -1,4 +1,88 @@
-:root{color-scheme:dark;--ink:#f4eedb;--muted:#a9bdbb;--line:#455b5c;--gold:#ffdf91}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:radial-gradient(ellipse at 18% 0%,#31494c,transparent 58%),#16262b;color:var(--ink);font:16px/1.6 "PT Serif",Georgia,serif;min-height:100vh}header,main{max-width:1120px;margin:auto;padding:1.5rem clamp(1rem,4vw,3rem)}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);font-size:1.2rem}#player{margin-right:1rem}h1,h2,p{margin:0 0 1rem}h1{font-size:clamp(3rem,7vw,5.8rem);line-height:1.08;max-width:9ch}h2{font-size:1.8rem}#welcome,.spread{display:grid;grid-template-columns:1fr 1.2fr;gap:clamp(2rem,7vw,8rem);padding:4rem 0}#welcome p{max-width:34ch;color:var(--muted);font-size:1.2rem}form,aside,.entry{border:1px solid var(--line);background:#192d32;border-radius:10px;padding:1.25rem}form{align-self:start}label,dt,.meta,button,select,input,textarea,output{font-family:system-ui,sans-serif}label,dt,.meta{font-size:.87rem;color:var(--muted)}input,textarea,select{margin:.35rem 0 1rem;width:100%;font-size:1rem;background:#102328;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:.65rem}textarea{min-height:4rem;resize:vertical}button{border:1px solid var(--line);border-radius:5px;background:#233b3d;color:var(--ink);padding:.55rem .85rem;cursor:pointer;margin:.2rem .4rem .2rem 0}button.primary{color:#212629;background:var(--gold);font-weight:650}button:disabled{opacity:.55}aside{align-self:start}dd{margin:0 0 .6rem}article{min-width:0}.entry{margin:.7rem 0;overflow-wrap:anywhere}.entry p{margin:.5rem 0}output{color:var(--gold);position:sticky;bottom:0;background:#16262b}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--gold)}@media(max-width:700px){#welcome,.spread{grid-template-columns:1fr;gap:1.5rem;padding:1.5rem 0}}
-footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);font: .85rem system-ui}footer a{color:var(--muted)}
-
-details{margin:1rem 0}summary{cursor:pointer;color:var(--gold)}
+:root {
+  color-scheme: dark;
+  --ink: #f5eedb;
+  --muted: #adc4bf;
+  --line: #496160;
+  --gold: #f6d692;
+  --panel: #192e32;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 18% 0%, #31494c, transparent 62%), #142429;
+  color: var(--ink);
+  font: 16px/1.6 "PT Serif", Georgia, serif;
+}
+header, main { max-width: 1540px; margin: auto; padding: 1.25rem clamp(1rem, 3vw, 3rem) }
+header { display: flex; flex-wrap: wrap; gap: .45rem 1rem; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); font-size: 1.25rem }
+#account { display: flex; align-items: center; gap: .65rem; margin-left: auto; max-width: 100% }
+#player { overflow-wrap: anywhere; font: .9rem system-ui, sans-serif }
+h1, h2, h3, h4, p, dl { margin: 0 }
+h1 { font-size: clamp(3rem, 7vw, 5.8rem); line-height: 1.08; max-width: 9ch }
+#welcome { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; padding: 4rem 0; max-width: 980px; margin: auto }
+#welcome p { margin-top: 1.25rem; max-width: 34ch; color: var(--muted); font-size: 1.2rem }
+#auth, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 9px }
+#auth { padding: 1.5rem }
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.35fr) minmax(0, 1.05fr);
+  grid-template-areas: "character situation chat";
+  gap: clamp(.8rem, 1.5vw, 1.5rem);
+  align-items: start;
+  padding: 1.5rem 0;
+}
+.character { grid-area: character }
+.situation { grid-area: situation; background: #233a3c; border-color: #70837b }
+.chat { grid-area: chat }
+.panel { min-width: 0; overflow-wrap: anywhere }
+.panel > h2 {
+  padding: .8rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  font: 600 .95rem/1.4 system-ui, sans-serif;
+  color: var(--muted);
+}
+.situation > h2 { color: var(--gold) }
+.panel-body { padding: clamp(1rem, 1.5vw, 1.5rem) }
+h3 { font-weight: normal; font-size: 1.65rem; line-height: 1.18 }
+#scene { font-size: clamp(2rem, 3.4vw, 3.5rem); margin-bottom: 1rem }
+#description { font-size: 1.16rem; line-height: 1.65 }
+.subtitle, label, dt, h4, .meta, button, select, input, textarea, output, footer { font-family: system-ui, sans-serif }
+.subtitle, label, dt, h4, .meta { font-size: .86rem; color: var(--muted) }
+.subtitle { margin: .25rem 0 .85rem }
+#sheet:not(:empty), #mission, #background, #discoveries, #reading { margin-top: 1.2rem; border-top: 1px solid var(--line); padding-top: .9rem }
+dd { margin: .1rem 0 .8rem }
+dd:last-child { margin-bottom: 0 }
+h4 { font-weight: 600; margin-bottom: .35rem }
+ul { margin: 0; padding-left: 1.2rem }
+summary { cursor: pointer; color: var(--gold) }
+details[open] > p { margin-top: .6rem }
+#start { margin-top: 1.25rem }
+#journal { max-height: 48vh; overflow-y: auto }
+.entry { padding: .8rem .25rem }
+.entry + .entry, #journal:not(:empty) + form { border-top: 1px solid var(--line) }
+.entry p { margin: .35rem 0 }
+#journal:not(:empty) + form { margin-top: .75rem; padding-top: 1rem }
+label { display: block }
+input, textarea, select {
+  display: block; width: 100%; margin: .35rem 0 .85rem; padding: .65rem;
+  border: 1px solid var(--line); border-radius: 5px; background: #102328; color: var(--ink); font-size: 1rem;
+}
+textarea { min-height: 5rem; resize: vertical }
+button { border: 1px solid var(--line); border-radius: 5px; background: #233b3d; color: var(--ink); padding: .55rem .85rem; cursor: pointer }
+.entry button { margin: .25rem .4rem .1rem 0 }
+button.primary { color: #212629; background: var(--gold); font-weight: 650 }
+button:disabled { opacity: .55 }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+output { color: var(--gold); position: sticky; bottom: 0; background: #16262b }
+footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .85rem }
+footer a { color: var(--muted) }
+@media (max-width: 960px) {
+  .spread { grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr); grid-template-areas: "character situation" "chat chat" }
+}
+@media (max-width: 640px) {
+  #welcome, .spread { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: .5rem 0 }
+  .spread { grid-template-areas: "situation" "character" "chat" }
+  #welcome { padding-top: 1.5rem }
+}

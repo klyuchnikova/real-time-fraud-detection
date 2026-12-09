@@ -43,6 +43,38 @@ class Rules(unittest.TestCase):
                 validate(dict(choices[0], die=20), schema)
         self.assertEqual(legal(game, dict(self.tower, ending="late")), [])
 
+    def test_look_describes_only_the_current_scene(self):
+        from game.engine import view
+        from game.language import local_answer
+
+        for state, expected in [
+            (self.initial, "медного замка"),
+            (dict(self.initial, facts=["alarm"]), "голос механика"),
+            (dict(self.initial, scene="hall", facts=["memo"]), "скрыта в тени"),
+            (dict(self.initial, scene="hall", facts=["memo", "lens"]), "уже в сумке"),
+            (self.tower, "верёвка"),
+            (dict(self.tower, ending="saved"), "чистая вода"),
+            (dict(self.tower, ending="late"), "сидит на мели"),
+        ]:
+            description = view(game, state)["description"]
+            self.assertIn(expected, description)
+            for text in (
+                "Осмотреться",
+                "Я оглядываюсь.",
+                "Хочу посмотреть по сторонам",
+            ):
+                for action in (True, False):
+                    self.assertEqual(
+                        local_answer(game, state, text, action),
+                        dict(text=description, sources=[]),
+                    )
+        for text in (
+            "Осмотреть шкаф",
+            "Осмотреться и вскрыть замок",
+            "Не хочу осмотреться",
+        ):
+            self.assertIsNone(local_answer(game, self.initial, text, action=True))
+
     def test_sources(self):
         for ids in [[], ["lock"]]:
             schema = output_schema(

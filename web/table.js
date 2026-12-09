@@ -1,5 +1,6 @@
 const el = id => document.getElementById(id)
 let epoch = 0, player = null, rid = null, timer, busy = false
+let displayedRun = null
 const keys = new Map()
 const notice = text => {el('notice').textContent = text}
 const saved = () => 'beacon.run.' + player.user_id
@@ -30,8 +31,11 @@ function session(user) {
   el('welcome').hidden=!!user; el('table').hidden=!user; el('account').hidden=!user
   el('player').textContent=user?.username || ''; el('pass').value=''; el('journal').replaceChildren()
   el('sheet').replaceChildren(); el('reading').hidden=true; el('words').value=''; el('move').hidden=true
-  el('scene').textContent='Берег'; el('description').textContent='Кораблю нужен сигнал с маяка.'
-  el('start').hidden=false
+  displayedRun=null
+  for(const id of ['hero','role','bio','goal','briefing','knowledge','note']) el(id).replaceChildren()
+  for(const id of ['mission','background','discoveries']) el(id).hidden=true
+  el('scene').textContent='Погасший маяк'; el('description').textContent='Из порта пришёл вызов по радио. В тумане к острову подходит шхуна.'
+  el('start').hidden=false; el('start').textContent='Начать приключение'
   if(user) {rid=localStorage.getItem(saved()); if(rid) refresh()}
 }
 function node(tag,text,cls) {
@@ -69,17 +73,30 @@ async function refresh() {
     if(active!==epoch || rid!==id) return
     const state=world.state
     const v=world.view
-    el('start').hidden=!state.ending && world.revision>=2
-    el('start').textContent=world.revision<2?'Начать новую редакцию':'Новое приключение'
+    el('start').hidden=!state.ending && world.revision>=3
+    el('start').textContent=world.revision<3?'Начать новую редакцию':'Новое приключение'
     el('scene').textContent=v.ending || v.title
     el('description').textContent=v.description
-    const rows=[['Герой',v.hero.name+' · '+v.hero.role],['История',v.hero.bio],['Задача',v.hero.goal],
-      ['Состояние',v.condition],['Ловкость',(state.dex>=0?'+':'')+state.dex],
-      ['В сумке',v.inventory.join(' · ') || 'Пусто'],['Открытые сведения',v.knowledge.join(' · ') || 'Пока нет']]
+    el('hero').textContent=v.hero.name; el('role').textContent=v.hero.role; el('bio').textContent=v.hero.bio
+    el('goal').textContent=v.hero.goal; el('mission').hidden=!!state.ending
+    el('briefing').textContent=v.briefing || ''; el('background').hidden=!v.briefing
+    if(displayedRun!==id){
+      el('background').open=world.version===0
+      el('reading').open=false
+      displayedRun=id
+    }
+    el('knowledge').replaceChildren(...v.knowledge.map(f=>node('li',f)))
+    el('discoveries').hidden=!v.knowledge.length
+    const rows=[['Состояние',v.condition],['Ловкость',(state.dex>=0?'+':'')+state.dex],
+      ['В сумке',v.inventory.join(' · ') || 'Пусто']]
     el('sheet').replaceChildren(...rows.flatMap(([label,value])=>[node('dt',label),node('dd',value)]))
     el('reading').hidden=!v.reading
     el('note').textContent=v.reading || ''
-    el('journal').replaceChildren(...turns.map(entry)); el('move').hidden=!!state.ending
+    const journal=el('journal')
+    const atEnd=journal.scrollHeight-journal.scrollTop-journal.clientHeight<24
+    journal.replaceChildren(...turns.map(entry))
+    if(atEnd) journal.scrollTop=journal.scrollHeight
+    el('move').hidden=!!state.ending
     if(turns.some(t=>['queued','applied'].includes(t.status))) timer=setTimeout(refresh,1000)
   } catch(e) {
     if(active!==epoch) return

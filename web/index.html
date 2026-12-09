@@ -5,6 +5,37 @@
 <form id="auth"><label>Аккаунт<select id="mode"><option value="login">Вход</option><option value="register">Регистрация</option></select></label>
 <label>Имя игрока<input id="nameField" autocomplete="username" required pattern="[a-z0-9_]{3,32}" title="3–32 знака: a–z, цифры и подчёркивание"></label>
 <label>Пароль<input id="pass" type="password" minlength="10" maxlength="128" required autocomplete="current-password"></label><button class="primary">Войти</button></form></section>
-<section id="table" hidden><div class="spread"><aside><h2 id="scene">Берег</h2><p id="description">Кораблю нужен сигнал с маяка.</p><dl id="sheet"></dl><details id="reading" hidden><summary>Прочитать карточку вахтенного</summary><p id="note"></p></details><button id="start" class="primary">Начать приключение</button></aside>
-<article><h2>Журнал</h2><div id="journal" aria-live="polite"></div><form id="move" hidden><label>Реплика<select id="kind"><option value="question">Вопрос мастеру</option><option value="action">Действие</option></select></label><textarea id="words" maxlength="1000" required placeholder="Что ты хочешь узнать?"></textarea><button class="primary">Отправить</button></form></article></div></section>
+<section id="table" aria-label="Игровой стол" hidden>
+  <div class="spread">
+    <aside class="panel character" aria-labelledby="character-heading">
+      <h2 id="character-heading">Персонаж</h2>
+      <div class="panel-body">
+        <h3 id="hero"></h3><p id="role" class="subtitle"></p><p id="bio"></p>
+        <dl id="sheet"></dl>
+        <details id="reading" hidden><summary>Прочитать карточку вахтенного</summary><p id="note"></p></details>
+      </div>
+    </aside>
+    <section class="panel situation" aria-labelledby="situation-heading">
+      <h2 id="situation-heading">Ситуация</h2>
+      <div class="panel-body">
+        <h3 id="scene"></h3><p id="description"></p>
+        <section id="mission" hidden><h4>Задача вахты</h4><p id="goal"></p></section>
+        <details id="background" hidden><summary>Как началась вахта</summary><p id="briefing"></p></details>
+        <section id="discoveries" hidden><h4>Открытые сведения</h4><ul id="knowledge"></ul></section>
+        <button id="start" class="primary">Начать приключение</button>
+      </div>
+    </section>
+    <section class="panel chat" aria-labelledby="chat-heading">
+      <h2 id="chat-heading">Чат с мастером</h2>
+      <div class="panel-body">
+        <div id="journal" role="log" aria-label="Реплики и ответы"></div>
+        <form id="move" hidden>
+          <label>Реплика<select id="kind"><option value="question">Вопрос мастеру</option><option value="action">Действие</option></select></label>
+          <textarea id="words" aria-label="Текст реплики" maxlength="1000" required placeholder="Что ты хочешь узнать?"></textarea>
+          <button class="primary">Отправить</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</section>
 <output id="notice" role="status"></output><footer><a href="/docs">API</a> · <a href="http://localhost:3000">Мониторинг</a></footer></main><script type="module" src="/assets/table.js"></script></body></html>
