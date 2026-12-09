@@ -9,7 +9,7 @@ from kafka import KafkaConsumer, KafkaProducer
 from prometheus_client import start_http_server
 
 from game.engine import DEFS, propose, scene, view
-from game.language import candidates, local_answer, clarification, normalized
+from game.language import candidates, local_answer, clarification, normalized, used_item
 from game.store import run, turns
 from inference.client import generate
 from retrieval.search import search
@@ -91,7 +91,9 @@ def payload(kind, world, game, turn, lookup=search):
         )
     outcome = turn["outcome"]
     effect = outcome["effect"]
-    destination = scene(game, dict(scene=effect["scene"]))["description"]
+    destination = (
+        outcome.get("scene_entry") or scene(game, dict(scene=effect["scene"]))
+    )["description"]
     lines = effect.get("narrations") or [
         ("Проверка пройдена. " if outcome["success"] else "Проверка провалена. ")
         + destination
@@ -152,8 +154,11 @@ def process(job, generator=generate, lookup=search):
                 elif (
                     kind == "interpret"
                     and len(data["choices"]) == 1
-                    and normalized(data["text"])
-                    == normalized(data["choices"][0]["label"])
+                    and (
+                        normalized(data["text"])
+                        == normalized(data["choices"][0]["label"])
+                        or (game["version"] >= 2 and used_item(data["text"]))
+                    )
                 ):
                     output = {
                         key: data["choices"][0][key] for key in ("action", "target")

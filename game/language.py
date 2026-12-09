@@ -36,6 +36,18 @@ def normalized(text):
     return " ".join(text.lower().replace("ё", "е").split()).strip(" .!?")
 
 
+USE_ITEM = re.compile(
+    r"(?:я )?(?:(?:хочу|попробую|пытаюсь) )?"
+    r"(?:использовать|использую|применить|применю|применяю|воспользоваться|воспользуюсь) "
+    r"(?:(?P<lens>(?:запасн(?:ую|ой) )?линз(?:у|ой))|(?P<lockpick>(?:набор(?:ом)? отмычек|отмычк(?:у|ой|и|ами))))"
+)
+
+
+def used_item(text):
+    match = USE_ITEM.fullmatch(normalized(text))
+    return match.lastgroup if match else None
+
+
 VAGUE = set(
     "я ну да ладно попробую ка пробую хочу сделать делаю сделаю делаем что нибудь то как не знаю действие действую давай просто это там".split()
 )
@@ -44,6 +56,9 @@ VAGUE = set(
 def candidates(text, game, state):
     phrase = normalized(text)
     available = legal(game, state)
+    item = used_item(text)
+    if item and game["version"] >= 2:
+        return [a for a in available if a["item"] == item], False
     words = set(re.findall(r"[а-яa-z]+", phrase))
     if not words - VAGUE:
         return [], False
@@ -77,7 +92,9 @@ def local_answer(game, state, text, action=False):
     elif not action:
         if re.search(OPTIONS, phrase):
             answer = (
-                "Можно осмотреться. Доступные действия: " + "; ".join(public["actions"]) + "."
+                "Можно осмотреться. Доступные действия: "
+                + "; ".join(public["actions"])
+                + "."
                 if public["actions"]
                 else "Приключение завершено."
             )
@@ -107,6 +124,16 @@ def local_answer(game, state, text, action=False):
 def clarification(game, state, text=""):
     public = view(game, state)
     place = public["title"] + ". "
+    item = used_item(text)
+    if item and game["version"] >= 2 and item not in state["items"]:
+        place += "В сумке сейчас: " + ", ".join(public["inventory"]) + ". "
+    if (
+        state["scene"] == "hall"
+        and game["version"] >= 4
+        and "alarm" in state["facts"]
+        and re.search(r"шкаф|линз|полк", normalized(text))
+    ):
+        place += "На поиски у шкафа уже нет времени. "
     if state["scene"] != "gate" and re.search(r"замок|замк|калитк", normalized(text)):
         place = "Калитка осталась позади. " + place
     return (

@@ -63,6 +63,8 @@ details[open] > p { margin-top: .6rem }
 .entry { padding: .8rem .25rem }
 .entry + .entry, #journal:not(:empty) + form { border-top: 1px solid var(--line) }
 .entry p { margin: .35rem 0 }
+.scene-entry { margin: .8rem 0 .35rem; padding: .35rem 0 .35rem .85rem; border-left: 2px solid var(--gold) }
+.scene-entry h3 { font-size: 1.22rem; color: var(--gold) }
 #journal:not(:empty) + form { margin-top: .75rem; padding-top: 1rem }
 label { display: block }
 input, textarea, select {

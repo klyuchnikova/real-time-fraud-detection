@@ -114,7 +114,25 @@ class Rules(unittest.TestCase):
             "шкаф", local_answer(game, gate, "Какие действия мне доступны?")["text"]
         )
         self.assertIsNone(view(game, gate)["reading"])
-        _, hall = resolve(game, gate, self.card, 14)
+        for choice, die in [
+            (self.card["choice"], 14),
+            ({"action": "call", "target": "mechanic"}, None),
+        ]:
+            late_out, late_hall = resolve(game, gate, propose(game, gate, choice), die)
+            self.assertEqual(
+                late_out["scene_entry"]["description"],
+                view(game, late_hall)["description"],
+            )
+            self.assertIn("времени уже нет", late_out["scene_entry"]["description"])
+            self.assertEqual([a["id"] for a in legal(game, late_hall)], ["climb"])
+            with self.assertRaises(ValueError):
+                propose(game, late_hall, {"action": "search", "target": "cabinet"})
+        self.assertNotIn("scene_entry", out)
+        arrival, hall = resolve(game, self.initial, self.card, 14)
+        self.assertEqual(
+            arrival["scene_entry"]["description"], view(game, hall)["description"]
+        )
+        self.assertIn("есть время", arrival["scene_entry"]["description"])
         self.assertEqual(
             candidates("Попробовать вскрыть замок снова", game, hall)[0], []
         )
@@ -123,6 +141,7 @@ class Rules(unittest.TestCase):
         self.assertNotIn("замок", options)
         card = propose(game, hall, {"action": "search", "target": "cabinet"})
         out, found = resolve(game, hall, card, 17)
+        self.assertNotIn("scene_entry", out)
         self.assertEqual(found["scene"], "hall")
         self.assertEqual(found["items"], ["lockpick", "lens", "note"])
         self.assertEqual(
@@ -141,6 +160,17 @@ class Rules(unittest.TestCase):
         )
         self.assertIsNone(out["die"])
         self.assertEqual(tower["scene"], "tower")
+        self.assertEqual(out["scene_entry"]["title"], "Фонарная площадка")
+        for text in ["Использовать линзу", "Хочу воспользоваться запасной линзой"]:
+            self.assertEqual(
+                [a["id"] for a in candidates(text, game, tower)[0]], ["repair"]
+            )
+            self.assertEqual(candidates(text, game, self.tower)[0], [])
+            self.assertEqual(candidates(text, game, found)[0], [])
+        from game.language import used_item
+
+        self.assertIsNone(used_item("Использовать линзу как лупу"))
+        self.assertIsNone(used_item("Не хочу использовать линзу"))
         lines = out["effect"]["narrations"]
         with self.assertRaises(ValidationError):
             validate(

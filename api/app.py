@@ -9,11 +9,12 @@ from uuid import uuid4
 
 from storage.db import database
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, SecretStr
 
-app = FastAPI(title="Погасший маяк")
+app = FastAPI(title="Погасший маяк", docs_url=None)
 cookie = "beacon_session"
 logger = logging.getLogger("uvicorn.error")
 
@@ -122,6 +123,19 @@ def logout(request: Request):
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).resolve().parents[1] / "web/index.html")
+
+
+@app.get("/docs", include_in_schema=False)
+def docs():
+    assets = "/assets/vendor/swagger-ui-5.29.5"
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title="Погасший маяк · API",
+        swagger_js_url=f"{assets}/swagger-ui-bundle.js",
+        swagger_css_url=f"{assets}/swagger-ui.css",
+        swagger_favicon_url=f"{assets}/favicon-32x32.png",
+        swagger_ui_parameters={"validatorUrl": None},
+    )
 
 from api.play import routes
 app.include_router(routes(database, current))

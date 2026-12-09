@@ -61,6 +61,12 @@ function entry(t) {
   if(t.outcome && t.outcome.die!==null) e.append(node('p','Бросок '+t.outcome.die+' + '+t.outcome.bonus+' = '+t.outcome.total+' · '+(t.outcome.success?'успех':'неудача')))
   const statuses={queued:'Мастер обдумывает реплику…',applied:'Мастер описывает исход…',cancelled:'Действие отменено',stale:'Мир изменился. Отправьте реплику заново.',failed:'Ответ не получен. Попробуйте ещё раз.'}
   e.append(node('p',t.text || t.answer?.text || statuses[t.status] || ''))
+  const arrival=t.outcome?.scene_entry
+  if(arrival){
+    const fragment=node('section','','scene-entry')
+    fragment.append(node('h3',arrival.title),node('p',arrival.description))
+    e.append(fragment)
+  }
   if(t.answer?.sources.length) e.append(node('small','Источники: '+t.answer.sources.join(', '),'meta'))
   return e
 }
@@ -73,8 +79,8 @@ async function refresh() {
     if(active!==epoch || rid!==id) return
     const state=world.state
     const v=world.view
-    el('start').hidden=!state.ending && world.revision>=3
-    el('start').textContent=world.revision<3?'Начать новую редакцию':'Новое приключение'
+    el('start').hidden=!state.ending && world.revision>=4
+    el('start').textContent=world.revision<4?'Начать новую редакцию':'Новое приключение'
     el('scene').textContent=v.ending || v.title
     el('description').textContent=v.description
     el('hero').textContent=v.hero.name; el('role').textContent=v.hero.role; el('bio').textContent=v.hero.bio

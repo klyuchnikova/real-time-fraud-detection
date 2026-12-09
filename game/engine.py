@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = json.loads((ROOT / "game/beacon.v2.json").read_text())
-ADVENTURE = json.loads((ROOT / "game/beacon.v3.json").read_text())
+ADVENTURE = json.loads((ROOT / "game/beacon.v4.json").read_text())
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 
 
@@ -56,13 +56,21 @@ def resolve(game, state, proposal, die):
     effect = action["success" if success else "failure"]
     outcome = dict(die=die, bonus=bonus, total=total, success=success, effect=effect)
     items = list(dict.fromkeys(state["items"] + effect.get("add_items", [])))
-    return outcome, dict(
+    next_state = dict(
         state,
         scene=effect["scene"],
         items=[i for i in items if i not in effect.get("remove_items", [])],
         ending=effect["ending"],
         facts=sorted(set(state["facts"]).union(effect["add_facts"])),
     )
+    if next_state["scene"] != state["scene"]:
+        location = view(game, next_state)
+        outcome["scene_entry"] = dict(
+            scene=next_state["scene"],
+            title=location["title"],
+            description=location["description"],
+        )
+    return outcome, next_state
 
 
 def view(game, state):

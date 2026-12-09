@@ -72,14 +72,25 @@ def exercise():
         return turn
 
     def apply(text, label):
-        version = call(path)["version"]
+        before = call(path)
         turn = choice(text, label)
         key = uuid4()
         outcome = call(turn + "/confirm", {}, key)
         assert call(turn + "/confirm", {}, key) == outcome
         narrated = wait(turn, ["narrated"])
         assert narrated["text"] in outcome["outcome"]["effect"]["narrations"]
-        assert call(path)["version"] == version + 1
+        after = call(path)
+        assert after["version"] == before["version"] + 1
+        entry = narrated["outcome"].get("scene_entry")
+        if after["state"]["scene"] != before["state"]["scene"]:
+            assert entry == dict(
+                scene=after["state"]["scene"],
+                title=after["view"]["title"],
+                description=after["view"]["description"],
+            )
+            assert outcome["outcome"]["scene_entry"] == entry
+        else:
+            assert entry is None
         print(label, narrated["text"], flush=True)
         return call(path)
 
@@ -96,16 +107,30 @@ def exercise():
     answer = wait(send("question", "Какие действия мне доступны?"), ["answered"])[
         "answer"
     ]["text"]
-    assert "шкаф" in answer and "замок" not in answer
-    world = apply("Обыскиваю шкаф в поисках линзы", "Обыскать шкаф с линзами")
-    assert world["state"]["scene"] == "hall" and "note" in world["state"]["items"]
-    assert (
-        wait(send("action", "Прочитать записку"), ["answered"])["answer"]["text"]
-        == world["view"]["reading"]
-    )
+    if "alarm" in world["state"]["facts"]:
+        assert "шкаф" not in answer and "лестнице" in answer
+        turn = wait(send("action", "Обыскать шкаф с линзами"), ["clarify"])
+        assert "нет времени" in turn["text"]
+    else:
+        assert "шкаф" in answer and "замок" not in answer
+        world = apply("Обыскиваю шкаф в поисках линзы", "Обыскать шкаф с линзами")
+        assert "note" in world["state"]["items"]
+        assert (
+            wait(send("action", "Прочитать записку"), ["answered"])["answer"]["text"]
+            == world["view"]["reading"]
+        )
     world = apply("Подняться по лестнице к фонарю", "Подняться по лестнице к фонарю")
     assert world["state"]["scene"] == "tower"
     look()
+    if "lens" in world["state"]["items"]:
+        proposal = wait(send("action", "Использовать линзу"), ["proposed"])
+        assert proposal["proposal"]["choice"] == {"action": "repair", "target": "lamp"}
+        assert (
+            call(path + "/turns/" + proposal["turn_id"] + "/cancel", {})["status"]
+            == "cancelled"
+        )
+    else:
+        assert wait(send("action", "Использовать линзу"), ["clarify"])
     world = apply("Подаю сигнал колоколом", "Подать сигнал колоколом")
     assert world["state"]["ending"] in ("saved", "late")
 
