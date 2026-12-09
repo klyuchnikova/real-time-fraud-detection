@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = json.loads((ROOT / "game/beacon.v2.json").read_text())
-ADVENTURE = json.loads((ROOT / "game/beacon.v4.json").read_text())
+ADVENTURE = json.loads((ROOT / "game/beacon.v5.json").read_text())
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 
 
@@ -85,6 +85,7 @@ def view(game, state):
     condition = "Промокла на вахте, руки уверенно держат инструмент."
     if "alarm" in state["facts"] and game["version"] >= 2:
         condition = "Пальцы озябли после возни с замком. Отмычки целы."
+    condition = location.get("condition", condition)
     ending = labels.get(state["ending"])
     description = next(
         (
@@ -93,6 +94,14 @@ def view(game, state):
             if o["fact"] in state["facts"]
         ),
         location["description"],
+    )
+    description = " ".join(
+        [description]
+        + [
+            detail["description"]
+            for detail in location.get("details", [])
+            if detail["fact"] in state["facts"]
+        ]
     )
     if ending:
         condition = "Вахта окончена."

@@ -79,8 +79,8 @@ async function refresh() {
     if(active!==epoch || rid!==id) return
     const state=world.state
     const v=world.view
-    el('start').hidden=!state.ending && world.revision>=4
-    el('start').textContent=world.revision<4?'Начать новую редакцию':'Новое приключение'
+    el('start').hidden=!state.ending && world.revision>=5
+    el('start').textContent=world.revision<5?'Начать новую редакцию':'Новое приключение'
     el('scene').textContent=v.ending || v.title
     el('description').textContent=v.description
     el('hero').textContent=v.hero.name; el('role').textContent=v.hero.role; el('bio').textContent=v.hero.bio

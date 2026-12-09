@@ -15,13 +15,62 @@ class Rules(unittest.TestCase):
         )
 
     def test_equal_dc_and_failure(self):
-        for die, facts, passed in [(10, [], True), (9, ["alarm"], False)]:
+        for die, facts, passed in [(10, [], True), (9, ["alarm", "delayed"], False)]:
             out, state = resolve(game, self.initial, self.card, die)
             self.assertEqual(
                 (state["scene"], state["facts"], out["success"]),
                 ("hall" if passed else "gate", facts, passed),
             )
             self.assertEqual(self.initial["scene"], "gate")
+
+    def test_call_for_help_before_touching_lock(self):
+        from game.language import candidates
+
+        options, _ = candidates("Позвать на помощь", game, self.initial)
+        self.assertEqual([(a["id"], a["target"]) for a in options], [("call", "yard")])
+        card = propose(game, self.initial, dict(action="call", target="yard"))
+        self.assertLess(card["dc"], self.card["dc"])
+        roll, gate = resolve(game, self.initial, card, 5)
+        self.assertFalse(roll["success"])
+        self.assertEqual((gate["scene"], gate["facts"]), ("gate", ["delayed"]))
+        for start, can_search in [(self.initial, True), (gate, False)]:
+            roll, hall = resolve(game, start, card, 6)
+            self.assertTrue(roll["success"])
+            self.assertEqual(hall["scene"], "hall")
+            self.assertEqual(
+                "search" in [a["id"] for a in legal(game, hall)], can_search
+            )
+
+    def test_fence_discovery_crawl_and_recovery(self):
+        from game.engine import view
+        from game.language import candidates
+
+        def act(state, text, die=None):
+            options, _ = candidates(text, game, state)
+            self.assertEqual(len(options), 1)
+            option = options[0]
+            choice = dict(action=option["id"], target=option["target"])
+            return resolve(game, state, propose(game, state, choice), die)
+
+        self.assertEqual(candidates("Пролезть под забором", game, self.initial)[0], [])
+        self.assertNotIn("промоину", view(game, self.initial)["description"])
+        roll, found = act(self.initial, "Поискать обходные пути")
+        self.assertIsNone(roll["die"])
+        self.assertIn("лаз", view(game, found)["description"])
+        self.assertEqual(found["scene"], "gate")
+        self.assertEqual(candidates("Поискать обходные пути", game, found)[0], [])
+        _, early = act(found, "Пролезть под забором", 8)
+        self.assertIn("search", [a["id"] for a in legal(game, early)])
+        roll, stuck = act(found, "Пролезть под забором", 7)
+        self.assertEqual(roll["scene_entry"]["scene"], "snag")
+        self.assertIn("Застряла", view(game, stuck)["condition"])
+        self.assertEqual([a["id"] for a in legal(game, stuck)], ["free"])
+        roll, hall = act(stuck, "Расстегнуть пряжку")
+        self.assertIsNone(roll["die"])
+        self.assertEqual(
+            (hall["scene"], hall["items"]), ("hall", self.initial["items"])
+        )
+        self.assertEqual([a["id"] for a in legal(game, hall)], ["climb"])
 
     def test_pair_grammar(self):
         for facts, allowed in [([], ["signal"]), (["lens"], ["repair", "signal"])]:

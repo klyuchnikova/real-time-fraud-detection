@@ -67,6 +67,25 @@ def candidates(text, game, state):
         return exact, False
     called = r"механик" if game["version"] >= 3 else r"смотрител|хозяйк"
     intents = dict(INTENTS, call=(called, r"позв|зов|зват|оклик|зва|крик|попрос"))
+    if game["version"] >= 5:
+        intents.update(
+            call=(
+                r"механик|помощ|помоги|на подмогу",
+                r"позв|зов|зват|оклик|зва|крик|попрос|помоги",
+            ),
+            scout=(
+                r"обход|обойн|обойти|забор|оград|лаз|дыр|другой (?:путь|вход)",
+                r"ищу|ищем|искать|поищ|найти|осмотр|осматр|обойти|обхожу|провер",
+            ),
+            crawl=(
+                r"забор|оград|лаз|дыр|доск|пролез|пролезу",
+                r"пролез|пролезть|лезу|протис|полз|прополз",
+            ),
+            free=(
+                r"ремень|лямк|пряжк|сумк|выбр|вылез|освобо",
+                r"отцеп|расстег|сним|снять|выбр|вылез|освобо",
+            ),
+        )
     mentioned = {k for k, (target, _) in intents.items() if re.search(target, phrase)}
     recognized = {k for k in mentioned if re.search(intents[k][1], phrase)}
     if recognized and not re.search(NEGATIVE, phrase):
@@ -113,7 +132,7 @@ def local_answer(game, state, text, action=False):
         elif re.search(r"где я|где нахож|что вокруг|что .*вижу", phrase):
             answer = public["description"]
         elif (
-            state["scene"] != "gate"
+            state["scene"] in ("hall", "tower")
             and re.search(r"замок|калитк", phrase)
             and re.search(r"откры|отпер|вскры|заперт|снова", phrase)
         ):
@@ -130,11 +149,13 @@ def clarification(game, state, text=""):
     if (
         state["scene"] == "hall"
         and game["version"] >= 4
-        and "alarm" in state["facts"]
+        and ("delayed" if game["version"] >= 5 else "alarm") in state["facts"]
         and re.search(r"шкаф|линз|полк", normalized(text))
     ):
         place += "На поиски у шкафа уже нет времени. "
-    if state["scene"] != "gate" and re.search(r"замок|замк|калитк", normalized(text)):
+    if state["scene"] in ("hall", "tower") and re.search(
+        r"замок|замк|калитк", normalized(text)
+    ):
         place = "Калитка осталась позади. " + place
     return (
         place

@@ -24,7 +24,7 @@ def unique(values):
     return set(values)
 
 
-game = read('game/beacon.v4.json')
+game = read('game/beacon.v5.json')
 validate('Adventure', game)
 scenes = unique([s['id'] for s in game['scenes']])
 facts, items, endings = (unique(game[k]) for k in ('facts', 'items', 'endings'))
@@ -33,11 +33,11 @@ assert state['scene'] in scenes and set(state['items']) <= items and set(state['
 assert state['ending'] is None
 assert set(game['ending_descriptions']) == endings
 for scene in game['scenes']:
-    assert all(o['fact'] in facts for o in scene.get('observations', []))
+    assert all(o['fact'] in facts for o in scene.get('observations', []) + scene.get('details', []))
     unique([(a['id'], a['target']) for a in scene['actions']])
     for action in scene['actions']:
         assert action['item'] is None or action['item'] in items
-        assert set(action['requires']) <= facts
+        assert set(action['requires'] + action.get('unless', [])) <= facts
         for effect in (action['success'], action['failure']):
             assert effect['scene'] in scenes and set(effect['add_facts']) <= facts
             assert effect['ending'] is None or effect['ending'] in endings
