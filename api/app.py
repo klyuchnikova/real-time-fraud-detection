@@ -4,11 +4,10 @@ import json
 import logging
 import os
 import secrets
-from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-import pg8000.dbapi
+from storage.db import database
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -23,17 +22,6 @@ class Credentials(BaseModel):
     model_config = {"extra": "forbid"}
     username: str = Field(pattern=r"^[a-z0-9_]{3,32}$")
     password: SecretStr = Field(min_length=10, max_length=128)
-
-
-@contextmanager
-def database():
-    connection = pg8000.dbapi.connect(host=os.getenv("PGHOST", "db"), database="beacon",
-                                       user="beacon", password=os.environ["POSTGRES_PASSWORD"])
-    try:
-        yield connection.cursor()
-        connection.commit()
-    finally:
-        connection.close()
 
 
 @app.exception_handler(RequestValidationError)
@@ -134,3 +122,14 @@ def logout(request: Request):
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).resolve().parents[1] / "web/index.html")
+
+from api.play import routes
+app.include_router(routes(database, current))
+
+@app.get('/metrics',include_in_schema=False)
+def metrics():
+    from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+    return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)
+
+from fastapi.staticfiles import StaticFiles
+app.mount('/assets',StaticFiles(directory=Path(__file__).resolve().parents[1]/'web'),name='assets')

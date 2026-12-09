@@ -1,3 +1,11 @@
 fastapi==0.115.14
 uvicorn==0.34.3
 pg8000==1.31.2
+jsonschema==4.23.0
+kafka-python==2.2.15
+prometheus-client==0.21.1
+opentelemetry-sdk==1.33.1
+opentelemetry-exporter-otlp-proto-http==1.33.1
+onnxruntime==1.20.1
+tokenizers==0.21.1
+numpy==1.26.4

@@ -1,6 +1,6 @@
 # Поиск правил и открытых сведений
 
-Используем [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3) на CPU. Загрузчик закрепляет эту ревизию для токенизатора, конфигурации и весов. SHA-256 model.safetensors — 1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477.
+Используем [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3) на CPU. Воркер использует FP32 ONNX-экспорт той же ревизии и tokenizer.json, SHA-256 обоих файлов закреплены в tools/assets.py. Эмбеддинг — среднее по непустым токенам с L2-нормализацией.
 
 index(adventure) преобразует каждый Chunk в нормированный вектор из 384 чисел. Вход E5 для текста начинается с passage: и пробела. Храним текст и вектор в chunks. Достаточно точного поиска по небольшому набору строк.
 

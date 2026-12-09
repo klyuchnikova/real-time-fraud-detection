@@ -1,0 +1,8 @@
+services:
+  assets:
+    environment:
+      LLAMA_DEVICE: cuda
+  llama:
+    environment:
+      LLAMA_DEVICE: cuda
+    gpus: all

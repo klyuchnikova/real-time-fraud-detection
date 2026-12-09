@@ -1,4 +1,15 @@
 name: beacon
+x-app: &app
+  image: beacon-game:local
+  build:
+    context: .
+    dockerfile: api/Dockerfile
+    args:
+      PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+x-env: &env
+  POSTGRES_PASSWORD: local-beacon
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+  EVENT_DIR: /events
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -14,18 +25,116 @@ services:
       test: ["CMD-SHELL", "pg_isready -U beacon -d beacon"]
       interval: 5s
       timeout: 3s
-      retries: 12
-  api:
-    build:
-      context: .
-      dockerfile: api/Dockerfile
+      retries: 20
+  kafka:
+    image: apache/kafka:3.9.1
     environment:
-      POSTGRES_PASSWORD: local-beacon
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    volumes:
+      - kafka_data:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD-SHELL","/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 8s
+      retries: 18
+  assets:
+    <<: *app
+    command: python -m tools.assets
+    environment:
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+    volumes:
+      - ./models:/models
+  llama:
+    <<: *app
+    command: python -m inference.serve
+    volumes:
+      - ./models:/models:ro
+    depends_on:
+      assets: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8080/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+  index:
+    <<: *app
+    command: sh -ec "python tools/check.py && python -c 'from retrieval.search import index; index()'"
+    environment: *env
+    volumes:
+      - ./models:/models:ro
+      - events:/events
+    depends_on:
+      assets: {condition: service_completed_successfully}
+      db: {condition: service_healthy}
+  api:
+    <<: *app
+    environment:
+      <<: *env
       SITE_ORIGIN: http://localhost:8080
     depends_on:
-      db:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:8080:8080"
+      index: {condition: service_completed_successfully}
+    volumes: [events:/events]
+    ports: ["127.0.0.1:8080:8080"]
+  relay:
+    <<: *app
+    command: python -m worker.service relay
+    environment:
+      <<: *env
+      SERVICE_NAME: beacon-relay
+    volumes: [events:/events]
+    restart: on-failure
+    depends_on:
+      kafka: {condition: service_healthy}
+      db: {condition: service_healthy}
+  worker:
+    <<: *app
+    command: python -m worker.service consume
+    environment:
+      <<: *env
+      SERVICE_NAME: beacon-worker
+    restart: on-failure
+    volumes:
+      - events:/events
+      - ./models:/models:ro
+    depends_on:
+      index: {condition: service_completed_successfully}
+      llama: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+  prometheus:
+    image: prom/prometheus:v3.3.1
+    volumes: [./telemetry/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+  tempo:
+    image: grafana/tempo:2.7.2
+    command: ["-config.file=/etc/tempo.yml"]
+    volumes: [./telemetry/tempo.yml:/etc/tempo.yml:ro]
+  loki:
+    image: grafana/loki:3.4.3
+  alloy:
+    image: grafana/alloy:v1.8.2
+    command: ["run","/etc/alloy/config.alloy"]
+    volumes:
+      - ./telemetry/alloy.conf:/etc/alloy/config.alloy:ro
+      - events:/events:ro
+  grafana:
+    image: grafana/grafana:11.6.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/beacon.json
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./telemetry/grafana:/etc/grafana/provisioning:ro
+      - ./telemetry/dashboard.json:/dashboards/beacon.json:ro
 volumes:
   beacon_data:
+  kafka_data:
+  events:

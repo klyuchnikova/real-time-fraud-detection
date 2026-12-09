@@ -1,0 +1,117 @@
+{
+  "uid": "beacon",
+  "title": "Погасший маяк",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Время хода p50 / p95, с",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5,sum by (le,kind)(rate(beacon_turn_seconds_bucket[5m])))",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95,sum by (le,kind)(rate(beacon_turn_seconds_bucket[5m])))",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "До первого токена p50, с",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5,sum by(le,kind)(rate(beacon_first_token_seconds_bucket[5m])))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Доля входных токенов из кеша",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(beacon_input_tokens_total{source=\"cache_n\"}[5m])) / sum(rate(beacon_input_tokens_total[5m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Ошибки модели",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by(kind)(increase(beacon_errors_total[5m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Предложения, отмены и исходы",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prom",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by(status)(increase(beacon_transitions_total[5m]))",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
