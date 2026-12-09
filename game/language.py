@@ -32,20 +32,29 @@ def normalized(text):
     return " ".join(text.lower().replace("ё", "е").split()).strip(" .!?")
 
 
-def matches(text, game, state):
+VAGUE = set(
+    "я ну да ладно попробую ка пробую хочу сделать делаю сделаю делаем что нибудь то как не знаю действие действую давай просто это там".split()
+)
+
+
+def candidates(text, game, state):
     phrase = normalized(text)
     available = legal(game, state)
-    if re.search(NEGATIVE, phrase):
-        return []
-    ids = {
-        action
-        for action, (target, verb) in INTENTS.items()
-        if re.search(target, phrase) and re.search(verb, phrase)
-    }
+    words = set(re.findall(r"[а-яa-z]+", phrase))
+    if not words - VAGUE:
+        return [], False
     exact = [a for a in available if normalized(a["label"]) == phrase]
     if exact:
-        return exact
-    return [a for a in available if a["id"] in ids] if len(ids) == 1 else []
+        return exact, False
+    mentioned = {k for k, (target, _) in INTENTS.items() if re.search(target, phrase)}
+    recognized = {k for k in mentioned if re.search(INTENTS[k][1], phrase)}
+    if recognized and not re.search(NEGATIVE, phrase):
+        return (
+            [a for a in available if a["id"] in recognized]
+            if len(recognized) == 1
+            else []
+        ), False
+    return [a for a in available if not mentioned or a["id"] in mentioned], True
 
 
 def local_answer(game, state, text, action=False):
@@ -78,7 +87,11 @@ def local_answer(game, state, text, action=False):
             answer = public["condition"]
         elif re.search(r"где я|где нахож|что вокруг|что .*вижу", phrase):
             answer = public["description"]
-        elif re.search(r"замок|калитк", phrase) and state["scene"] != "gate":
+        elif (
+            state["scene"] != "gate"
+            and re.search(r"замок|калитк", phrase)
+            and re.search(r"откры|отпер|вскры|заперт|снова", phrase)
+        ):
             answer = "Калитка уже позади. " + public["description"]
     return dict(text=answer, sources=[]) if answer else None
 

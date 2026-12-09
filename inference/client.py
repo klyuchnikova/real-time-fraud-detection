@@ -12,7 +12,7 @@ LIMITS = {"answer": 192, "interpret": 96, "narrate": 160}
 COMMON = "Ты ведущий текстового приключения. Пиши по-русски. Верни один JSON."
 PROMPTS = {
     "interpret": 'Учитывай сцену и снаряжение. Возвращай action и target из choices только если игрок намерен выполнить именно это действие. Узнавай перефразирования: «дёргаю верёвку» означает звонить в колокол, если верёвка относится к колоколу. Для другой цели, невозможного или неоднозначного действия верни {"clarify":"Уточняющий вопрос"}. Не подбирай ближайшее действие вопреки намерению.',
-    "answer": 'Выбери из sources фрагмент, который отвечает на вопрос в текущей сцене. Верни его текст и ID. Если ответа там нет, выбери ответ о нехватке сведений. Формат {"text":"ответ","sources":["id"]}.',
+    "answer": 'Выбери дословный ответ на вопрос. Для сведений о герое и сцене используй visible_answers с пустым sources. Для источника из sources верни его текст и ID. Если ответа там нет, выбери ответ о нехватке сведений. Формат {"text":"ответ","sources":["id"]}.',
     "narrate": 'Выбери один из авторских вариантов lines для уже состоявшегося исхода. Скопируй его дословно. Формат {"text":"рассказ"}.',
 }
 
@@ -29,7 +29,7 @@ def output_schema(kind, data):
                     "additionalProperties": False,
                 }
             )
-        return {
+        schema = {
             "oneOf": pairs
             + [
                 {
@@ -44,8 +44,20 @@ def output_schema(kind, data):
                 }
             ]
         }
+        if data.get("semantic"):
+            for branch in schema["oneOf"]:
+                accepted = "action" in branch["properties"]
+                branch["properties"] = {
+                    "supported": {"const": accepted},
+                    **branch["properties"],
+                }
+                branch["required"] = ["supported", *branch["required"]]
+        return schema
     if kind == "answer":
         options = [(s["text"], [s["id"]]) for s in data["sources"]]
+        options.extend(
+            (text, []) for text in dict.fromkeys(data.get("visible_answers", []))
+        )
         options.append(("В открытых сведениях об этом ничего нет.", []))
         return {
             "oneOf": [
@@ -87,7 +99,10 @@ def prompt(kind, data):
         data, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )
     payload = payload.replace("<", "\\u003c").replace(">", "\\u003e")
-    return f"<|im_start|>system\n{COMMON}\n{PROMPTS[kind]}<|im_end|>\n<|im_start|>user\n{payload}<|im_end|>\n<|im_start|>assistant\n"
+    instruction = PROMPTS[kind]
+    if kind == "interpret" and data.get("semantic"):
+        instruction += " Сначала оцени supported. Ставь true только если намерение и цель совпадают. Иная цель или неопределённая реплика требуют false, в том числе при единственном варианте."
+    return f"<|im_start|>system\n{COMMON}\n{instruction}<|im_end|>\n<|im_start|>user\n{payload}<|im_end|>\n<|im_start|>assistant\n"
 
 
 def generate(kind, data, cache=True):
@@ -139,6 +154,8 @@ def generate(kind, data, cache=True):
         raise ValueError("incomplete_stream")
     output = json.loads("".join(result))
     validate(output, schema)
+    if kind == "interpret":
+        output.pop("supported", None)
     elapsed = time.perf_counter() - start
     ttft.labels(kind).observe(first)
     for field in ("cache_n", "prompt_n"):

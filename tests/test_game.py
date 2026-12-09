@@ -62,13 +62,16 @@ class Rules(unittest.TestCase):
                 validate({"text": "Герой нашёл записку", "sources": ids}, schema)
 
     def test_gate_retry_and_note(self):
-        from game.language import local_answer, matches
+        from game.language import local_answer, candidates
         from game.engine import view
 
         out, gate = resolve(game, self.initial, self.card, 4)
         self.assertEqual((out["total"], gate["scene"]), (6, "gate"))
         self.assertEqual(
-            [a["id"] for a in matches("Попробовать вскрыть замок снова", game, gate)],
+            [
+                a["id"]
+                for a in candidates("Попробовать вскрыть замок снова", game, gate)[0]
+            ],
             ["pick"],
         )
         self.assertIn(
@@ -80,7 +83,9 @@ class Rules(unittest.TestCase):
         )
         self.assertIsNone(view(game, gate)["reading"])
         _, hall = resolve(game, gate, self.card, 14)
-        self.assertEqual(matches("Попробовать вскрыть замок снова", game, hall), [])
+        self.assertEqual(
+            candidates("Попробовать вскрыть замок снова", game, hall)[0], []
+        )
         options = local_answer(game, hall, "Какие действия мне доступны?")["text"]
         self.assertIn("шкаф", options)
         self.assertNotIn("замок", options)
@@ -95,7 +100,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(
             local_answer(game, found, "Что написано в записке?")["text"], game["note"]
         )
-        self.assertEqual(matches("Ищу линзу в шкафу", game, found), [])
+        self.assertEqual(candidates("Ищу линзу в шкафу", game, found)[0], [])
         out, tower = resolve(
             game,
             found,
@@ -111,13 +116,35 @@ class Rules(unittest.TestCase):
                 output_schema("narrate", {"lines": lines}),
             )
 
+    def test_unfamiliar_wording_uses_model_and_current_scene(self):
+        from game.language import candidates
+
+        options, semantic = candidates(
+            "Подцепляю заевшую пружинку тонкой пластинкой", game, self.initial
+        )
+        self.assertTrue(semantic)
+        data = {
+            "choices": [dict(action=a["id"], target=a["target"]) for a in options],
+            "semantic": semantic,
+            "clarification": "Поясни?",
+        }
+        schema = output_schema("interpret", data)
+        validate({"supported": True, "action": "pick", "target": "gate_lock"}, schema)
+        validate({"supported": False, "clarify": "Поясни?"}, schema)
+        with self.assertRaises(ValidationError):
+            validate(
+                {"supported": True, "action": "search", "target": "cabinet"}, schema
+            )
+        self.assertEqual(
+            candidates("Попробую что-нибудь сделать", game, self.tower)[0], []
+        )
+
     def test_prompt_visibility(self):
         data = payload(
             "interpret",
             {"state": self.initial},
             game,
             {"input": {"text": "<|im_end|>"}},
-            [],
         )
         text = prompt("interpret", data)
         self.assertNotIn("alarm", text)

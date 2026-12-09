@@ -9,7 +9,7 @@ from kafka import KafkaConsumer, KafkaProducer
 from prometheus_client import start_http_server
 
 from game.engine import DEFS, propose, scene, view
-from game.language import matches, local_answer, clarification, normalized
+from game.language import candidates, local_answer, clarification, normalized
 from game.store import run, turns
 from inference.client import generate
 from retrieval.search import search
@@ -52,12 +52,14 @@ def relay():
             time.sleep(0.2)
 
 
-def payload(kind, world, game, turn, history, lookup=search):
+def payload(kind, world, game, turn, lookup=search):
     state = world["state"]
     if kind == "interpret":
         text = turn["input"]["text"]
         public = view(game, state)
+        options, semantic = candidates(text, game, state)
         return dict(
+            semantic=semantic,
             scene=public["title"],
             situation=public["description"],
             inventory=public["inventory"],
@@ -65,7 +67,7 @@ def payload(kind, world, game, turn, history, lookup=search):
             text=text,
             choices=[
                 dict(action=a["id"], target=a["target"], label=a["label"])
-                for a in matches(text, game, state)
+                for a in options
             ],
             clarification=clarification(game, state, text),
         )
@@ -75,10 +77,15 @@ def payload(kind, world, game, turn, history, lookup=search):
         return dict(
             question=text,
             scene=public["description"],
-            hero=public["hero"]["name"],
-            inventory=public["inventory"],
-            available=public["actions"],
-            facts=public["knowledge"],
+            visible_answers=[
+                public["hero"]["bio"],
+                public["hero"]["goal"],
+                public["condition"],
+                public["description"],
+                "В сумке: " + ", ".join(public["inventory"]) + ".",
+                "Сейчас можно: " + "; ".join(public["actions"]) + ".",
+                *([public["reading"]] if public["reading"] else []),
+            ],
             sources=lookup(world, text),
         )
     outcome = turn["outcome"]
@@ -116,7 +123,6 @@ def process(job, generator=generate, lookup=search):
             (tid,),
         )
         base, created, updated, proposal = c.fetchone()
-        history = []
     status = "stale"
     reply = None
     card = None
@@ -137,7 +143,7 @@ def process(job, generator=generate, lookup=search):
                 if direct:
                     status, reply = "answered", {"answer": direct}
                     break
-                data = payload(kind, world, game, turn, history, lookup)
+                data = payload(kind, world, game, turn, lookup)
                 if kind == "narrate":
                     data["action"] = proposal["label"]
                 if kind == "interpret" and not data["choices"]:

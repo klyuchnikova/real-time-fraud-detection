@@ -29,7 +29,7 @@ def evaluate(label, output, rag, history_test=False):
     for cache in [False, True]:
         for place, facts, text, expected in cases["actions"]:
             data = payload(
-                "interpret", context(place, facts), game, {"input": {"text": text}}, []
+                "interpret", context(place, facts), game, {"input": {"text": text}}
             )
             result, stats = generate("interpret", data, cache)
             inferred = result.get("action", "clarify")
@@ -87,7 +87,7 @@ def evaluate(label, output, rag, history_test=False):
         comparisons = []
         for place, facts, text, expected in cases["actions"]:
             data = payload(
-                "interpret", context(place, facts), game, {"input": {"text": text}}, []
+                "interpret", context(place, facts), game, {"input": {"text": text}}
             )
             for mode in ("compact", "history"):
                 body = dict(data, history=journal) if mode == "history" else data
@@ -118,9 +118,15 @@ def evaluate(label, output, rag, history_test=False):
                 dict(question=text, expected=expected, ids=ids, hit=expected in ids)
             )
             assert "watch" not in ids or "alarm" in facts
-            answer, _ = generate(
-                "answer", dict(question=text, sources=found, facts=facts, scene=place)
+            data = payload(
+                "answer",
+                context(place, facts),
+                game,
+                {"input": {"text": text}},
+                lookup=lambda *_: found,
             )
+            answer, _ = generate("answer", data)
+            hits[-1]["answer"] = answer
             assert set(answer["sources"]) <= set(ids)
         (output / (label + "-rag.json")).write_text(
             json.dumps(hits, ensure_ascii=False, indent=2)
