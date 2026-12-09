@@ -1,0 +1,62 @@
+[
+  {
+    "question": "Как открыть калитку?",
+    "expected": "lock",
+    "ids": [
+      "lock",
+      "check"
+    ],
+    "hit": true,
+    "answer": {
+      "text": "На калитке медный замок. Его можно вскрыть отмычкой.",
+      "sources": [
+        "lock"
+      ]
+    }
+  },
+  {
+    "question": "Как определяется успех проверки?",
+    "expected": "check",
+    "ids": [
+      "check",
+      "lock"
+    ],
+    "hit": true,
+    "answer": {
+      "text": "Брось d20 и прибавь ловкость. Равенство сложности означает успех.",
+      "sources": [
+        "check"
+      ]
+    }
+  },
+  {
+    "question": "Кто услышал, как взломали калитку?",
+    "expected": "watch",
+    "ids": [
+      "watch",
+      "check"
+    ],
+    "hit": true,
+    "answer": {
+      "text": "Смотрительница услышала стук отмычки о железо и отозвалась из-за ограды.",
+      "sources": [
+        "watch"
+      ]
+    }
+  },
+  {
+    "question": "Для чего подходит найденная линза?",
+    "expected": "glass",
+    "ids": [
+      "glass",
+      "check"
+    ],
+    "hit": true,
+    "answer": {
+      "text": "Найденная линза подходит к фонарю.",
+      "sources": [
+        "glass"
+      ]
+    }
+  }
+]

@@ -1,4 +1,6 @@
+import csv
 from pathlib import Path
+from statistics import median
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
@@ -44,7 +46,7 @@ line(
 line(38, 166, "Ульяна Ключникова", size=10, color="#e9cd91")
 line(38, 232, "Для кого", "bold", 17)
 line(38, 258, "Для игрока, который хочет пройти короткую партию в своём темпе.")
-line(38, 278, "Цель — подать сигнал кораблю до того, как он приблизится к рифам.")
+line(38, 278, "Ника встречает «Ласточку»: её мать возвращается из рейса в тумане.")
 line(38, 326, "Один ход", "bold", 17)
 for i, (title, desc) in enumerate(
     [
@@ -58,7 +60,7 @@ for i, (title, desc) in enumerate(
     line(x + 10, 373, title, "bold", 13)
     line(x + 10, 394, desc, size=9)
 line(38, 455, "Данные и модели", "bold", 17)
-line(38, 480, "Авторский сценарий: 3 сцены, 4 действия и 2 финала. PostgreSQL")
+line(38, 480, "В сценарии три сцены, шесть действий и два финала. PostgreSQL")
 line(38, 500, "хранит версии мира, открытые факты и историю бросков. E5 ищет")
 line(38, 520, "доступные правила в pgvector. Для Qwen2.5-7B сервер собирает")
 line(38, 540, "JSON Schema из допустимых действий текущей сцены.")
@@ -66,25 +68,36 @@ line(38, 586, "Сервис", "bold", 17)
 line(38, 611, "Сайт → FastAPI → PostgreSQL / outbox → Kafka → воркер → llama.cpp.")
 line(38, 631, "Метрики, события и трассы хода доступны через Grafana.")
 box(30, 670, w - 60, 120, "#18343b")
-line(46, 697, "Проверка structured output", "bold", 14, "#e9cd91")
+with (root.parent / "measurements/qwen25-7b-gpu.csv").open() as stream:
+    rows = list(csv.DictReader(stream))
+cold = [r for r in rows if r["cache"] == "False"]
+warm = [r for r in rows if r["cache"] == "True"]
+
+
+def ttft_ms(group):
+    return f"{median(float(r['ttft_ms']) for r in group):.1f}".replace(".", ",")
+
+
+correct = sum(r["actual"] == r["expected"] for r in warm)
+line(46, 697, "Проверка на Qwen2.5-7B", "bold", 14, "#e9cd91")
 line(
     46,
     722,
-    "Технический пилот на RTX 5060 Ti с Qwen3-4B: 8/8 валидных ответов,",
+    f"На {len(warm)} репликах все JSON прошли проверку, в {correct} случаях совпало намерение.",
     size=10,
     color="#ffffff",
 )
 line(
     46,
     741,
-    "5/8 верно распознанных действий. Медиана TTFT с кешем — 24,66 мс,",
+    f"RTX 5060 Ti: медиана до первого токена {ttft_ms(cold)} мс без кеша и {ttft_ms(warm)} мс с кешем.",
     size=10,
     color="#ffffff",
 )
 line(
     46,
     760,
-    "без кеша — 40,11 мс. По восемь разных реплик на режим.",
+    "E5 вернул нужное правило в первой тройке для всех четырёх вопросов.",
     size=10,
     color="#ffffff",
 )
