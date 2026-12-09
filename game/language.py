@@ -235,7 +235,7 @@ def clarification(game, state, text=""):
             and "key" not in state["items"]
             and re.search(r"ключ|двер|откр|отпер", normalized(text))
         ):
-            return "На двери скважина с нулём. В сумке пока нет подходящего ключа. Можно вернуться в бассейн."
+            return "На двери скважина с нулём. В сумке пока нет подходящего ключа. Можно отойти от двери."
         return (
             place + "Здесь можно: " + "; ".join(public["actions"]) + ". Что ты делаешь?"
         )

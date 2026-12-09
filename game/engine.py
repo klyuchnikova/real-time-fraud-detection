@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = json.loads((ROOT / "game/beacon.v2.json").read_text())
 ADVENTURE = json.loads((ROOT / "game/beacon.v5.json").read_text())
-BACKROOMS = json.loads((ROOT / "game/backrooms.v2.json").read_text())
+BACKROOMS = json.loads((ROOT / "game/backrooms.v3.json").read_text())
 ADVENTURES = {g["id"]: g for g in (ADVENTURE, BACKROOMS)}
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 
@@ -36,13 +36,18 @@ def legal(game, state):
                     f"Ты переходишь в другую комнату. На двери табличка «{title}»."
                 ],
             )
+            if "walked" in state:
+                effect["narrations"] = ["Ты выбираешь проход и идёшь дальше."]
             actions.append(
                 dict(
                     id="go",
                     target=target,
                     label=passage["label"],
                     aliases=[
-                        title,
+                        title
+                        if "walked" not in state or target in state["visited"]
+                        else passage["direction"],
+                        *passage.get("aliases", []),
                         passage.get(
                             "direction",
                             {"gallery": "налево", "exchange": "направо"}.get(target, "")
@@ -114,6 +119,20 @@ def resolve(game, state, proposal, die):
                 ending="lost",
                 narrations=[effect["narrations"][0] + " Свет гаснет окончательно."],
             )
+        if (
+            "walked" in state
+            and next_state["hp"] == 0
+            and next_state["scene"] != state["scene"]
+        ):
+            next_state["scene"] = state["scene"]
+            outcome["effect"] = dict(
+                outcome["effect"],
+                scene=state["scene"],
+                narrations=[effect.get("fatal_narration", "Ты падаешь. Свет гаснет.")],
+            )
+        if "walked" in state and action["id"] == "go":
+            path = ":".join(sorted([state["scene"], next_state["scene"]]))
+            next_state["walked"] = list(dict.fromkeys([*state["walked"], path]))
         next_state["visited"] = list(
             dict.fromkeys([*state["visited"], next_state["scene"]])
         )
@@ -162,7 +181,7 @@ def view(game, state):
     signs = [
         f"{edge['direction'].capitalize()} — {scene(game, {'scene': edge['scene']})['title'].lower()}"
         for edge in location.get("exits", [])
-        if "direction" in edge
+        if "direction" in edge and "walked" not in state
     ]
     if signs:
         description += " На указателе: " + "; ".join(signs) + "."
@@ -182,6 +201,11 @@ def view(game, state):
                     scene(game, {"scene": edge["scene"]})["title"]
                     for edge in location["exits"]
                     if edge["scene"] in state["visited"]
+                    and (
+                        "walked" not in state
+                        or ":".join(sorted([location["id"], edge["scene"]]))
+                        in state["walked"]
+                    )
                     and set(edge["requires"]) <= set(state["facts"])
                 ],
             )

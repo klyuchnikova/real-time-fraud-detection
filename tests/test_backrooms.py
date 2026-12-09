@@ -23,9 +23,7 @@ class ZeroFloor(unittest.TestCase):
                     [e["scene"] for e in locations[passage["scene"]]["exits"]],
                 )
         public = view(game, game["initial"])
-        self.assertEqual(
-            public["map"], [dict(room="Приёмная нулевого этажа", neighbors=[])]
-        )
+        self.assertEqual(public["map"], [dict(room="Развилка", neighbors=[])])
         self.assertEqual(len(public["exits"]), 2)
 
     def test_escape_and_backtrack_for_key(self):
@@ -49,7 +47,6 @@ class ZeroFloor(unittest.TestCase):
             ("go", "gallery"),
             ("go", "lobby"),
             ("go", "gallery"),
-            ("avert", "photographer"),
             ("go", "cloakroom"),
             ("go", "laundry"),
             ("go", "pool"),
@@ -64,7 +61,6 @@ class ZeroFloor(unittest.TestCase):
 
     def test_all_encounters_and_death(self):
         for room, target, verb in [
-            ("gallery", "photographer", "look"),
             ("exchange", "operator", "speak"),
             ("pool", "basin", "step"),
         ]:
@@ -96,9 +92,7 @@ class ZeroFloor(unittest.TestCase):
                         [("go", edge["scene"])],
                     )
         for phrase in [
-            "в галерею",
-            "галерея",
-            "налево в галерею",
+            "налево",
             "иду по левому коридору",
         ]:
             self.assertEqual(
@@ -106,17 +100,29 @@ class ZeroFloor(unittest.TestCase):
             )
         _, gallery = play(game["initial"], "go", "gallery")
         self.assertEqual(candidates("назад", game, gallery)[0][0]["target"], "lobby")
-        self.assertEqual(candidates("вперёд", game, gallery)[0], [])
+        self.assertEqual(
+            candidates("вперёд", game, gallery)[0][0]["target"], "cloakroom"
+        )
         self.assertIn("pizza", gallery["items"])
 
-    def test_safe_and_unsafe_phrases(self):
-        state = dict(game["initial"], scene="gallery")
-        for phrase, action in [
-            ("Смотрю на фотографа", "look"),
-            ("Не смотрю на фотографа", "avert"),
-        ]:
-            options, _ = candidates(phrase, game, state)
-            self.assertEqual([a["id"] for a in options], [action])
-        self.assertEqual(candidates("Использовать ключ", game, state)[0], [])
-        _, state = play(state, "avert", "photographer")
-        self.assertNotIn("look", [a["id"] for a in legal(game, state)])
+    def test_picture_trap_and_blind_exits(self):
+        public = view(game, game["initial"])
+        self.assertEqual(public["hero"]["goal"], "ВЫБРАТЬСЯ ОТСЮДА")
+        self.assertEqual(public["exits"], ["Пойти налево", "Пойти направо"])
+        for room in game["scenes"][1:]:
+            self.assertNotIn(room["title"].lower(), str(public).lower())
+        _, gallery = play(game["initial"], "go", "gallery")
+        for phrase in ["Осмотреть картину", "Рассмотреть последнюю картину"]:
+            actions, semantic = candidates(phrase, game, gallery)
+            self.assertEqual(
+                [(a["id"], semantic) for a in actions], [("inspect", False)]
+            )
+        _, safe = play(gallery, "go", "cloakroom")
+        self.assertEqual(safe["hp"], 3)
+        outcome, struck = play(gallery, "inspect", "canvas")
+        self.assertEqual((struck["hp"], struck["scene"]), (2, "laundry"))
+        self.assertEqual(outcome["scene_entry"]["scene"], "laundry")
+        self.assertNotIn("gallery:laundry", struck["walked"])
+        outcome, dead = play(dict(gallery, hp=1), "inspect", "canvas")
+        self.assertEqual((dead["ending"], dead["scene"]), ("lost", "gallery"))
+        self.assertNotIn("scene_entry", outcome)
