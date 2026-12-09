@@ -1,7 +1,10 @@
+import argparse
 import hashlib
 import os
+import shutil
 import tarfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -17,59 +20,110 @@ SHARDS = [
 ENGINE_BASE = "https://github.com/ggml-org/llama.cpp/releases/download/b13077"
 
 
-def fetch(path, url, expected):
+def verified(path, expected):
+    if not path.is_file():
+        return False
+    with path.open("rb") as src:
+        return hashlib.file_digest(src, "sha256").hexdigest() == expected
+
+
+def download(path, url, start=0, end=None):
+    for attempt in range(8):
+        length = path.stat().st_size if path.exists() else 0
+        offset = start + length
+        if end is not None and offset == end:
+            return
+        last = "" if end is None else end - 1
+        try:
+            req = Request(url, headers={"Range": f"bytes={offset}-{last}"})
+            with urlopen(req, timeout=60) as response:
+                if response.status == 206:
+                    bounds = response.headers["Content-Range"].split("/")[0]
+                    if not bounds.startswith(f"bytes {offset}-") or (
+                        end is not None and bounds != f"bytes {offset}-{last}"
+                    ):
+                        raise ValueError(f"Unexpected range {bounds}")
+                    mode = "ab"
+                elif end is None:
+                    mode = "wb"
+                else:
+                    raise ValueError("Range request unsupported")
+                with path.open(mode) as out:
+                    while block := response.read(65536):
+                        out.write(block)
+            if end is not None and path.stat().st_size != end - start:
+                raise OSError("Short response")
+            return
+        except Exception as error:
+            if attempt == 7:
+                raise
+            print(path.name, type(error).__name__, flush=True)
+            time.sleep(min(2**attempt, 30))
+
+
+def fetch(path, url, expected, size=None):
     path.parent.mkdir(parents=True, exist_ok=True)
-
-    def verified(p):
-        if not p.exists():
-            return False
-        with p.open("rb") as src:
-            return hashlib.file_digest(src, "sha256").hexdigest() == expected
-
-    if verified(path):
+    if verified(path, expected):
         return
     partial = path.with_suffix(path.suffix + ".part")
-    for attempt in range(5):
-        if verified(partial):
-            partial.replace(path)
-            return
-        offset = partial.stat().st_size if partial.exists() else 0
-        try:
-            print("Downloading", path.name, "from byte", offset, flush=True)
-            with urlopen(
-                Request(url, headers={"Range": f"bytes={offset}-"}), timeout=120
-            ) as response:
-                with partial.open(
-                    "ab" if offset and response.status == 206 else "wb"
-                ) as out:
-                    while data := response.read(1 << 20):
-                        out.write(data)
-            if not verified(partial):
-                partial.unlink()
-                raise ValueError("checksum " + path.name)
-            partial.replace(path)
-            return
-        except Exception:
-            if attempt == 4:
-                raise
-            time.sleep(2**attempt)
+    if verified(partial, expected):
+        partial.replace(path)
+        return
+    print("Downloading", path.name, flush=True)
+    if size is None:
+        download(partial, url)
+        parts = []
+    else:
+        directory = path.parent / "direct"
+        directory.mkdir(exist_ok=True)
+        chunk = 4_000_000
+        parts = []
+        with ThreadPoolExecutor(
+            max_workers=int(os.getenv("DOWNLOAD_WORKERS", "6"))
+        ) as pool:
+            jobs = []
+            for start in range(0, size, chunk):
+                part = directory / f"{path.name}.{start:010d}"
+                parts.append(part)
+                jobs.append(
+                    pool.submit(download, part, url, start, min(start + chunk, size))
+                )
+            for job in jobs:
+                job.result()
+        with partial.open("wb") as out:
+            for part in parts:
+                with part.open("rb") as src:
+                    shutil.copyfileobj(src, out)
+    if not verified(partial, expected):
+        for corrupt in [partial, *parts]:
+            corrupt.unlink(missing_ok=True)
+        raise ValueError("checksum " + path.name)
+    partial.replace(path)
+    for part in parts:
+        part.unlink()
 
 
-def prepare():
-    for i, sha in enumerate(SHARDS, 1):
-        name = f"qwen2.5-7b-instruct-q4_k_m-0000{i}-of-00002.gguf"
-        fetch(ROOT / "beacon" / name, f"{HUB}/{QWEN}/{name}", sha)
-    for name, sha in [
+def prepare(weights_only=False):
+    for name, sha, size in [
         (
             "model.onnx",
             "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+            470268510,
         ),
         (
             "tokenizer.json",
             "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+            17082730,
         ),
     ]:
-        fetch(ROOT / "e5" / name, f"{HUB}/{E5}/{name}", sha)
+        fetch(ROOT / "e5" / name, f"{HUB}/{E5}/{name}", sha, size)
+    for i, (sha, size) in enumerate(
+        zip(SHARDS, (3993201344, 689872288), strict=True), 1
+    ):
+        name = f"qwen2.5-7b-instruct-q4_k_m-0000{i}-of-00002.gguf"
+        fetch(ROOT / "beacon" / name, f"{HUB}/{QWEN}/{name}", sha, size)
+    if weights_only:
+        return
     packages = [
         (
             "llama-b13077-bin-ubuntu-x64",
@@ -95,4 +149,6 @@ def prepare():
 
 
 if __name__ == "__main__":
-    prepare()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--weights-only", action="store_true")
+    prepare(parser.parse_args().weights_only)

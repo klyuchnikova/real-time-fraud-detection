@@ -101,6 +101,8 @@ def evaluate(label, output, rag, history_test=False):
     if rag:
         from retrieval.search import search
 
+        hidden = search(context("hall", []), "Кто услышал, как взломали калитку?")
+        assert "watch" not in {source["id"] for source in hidden}
         hits = []
         for place, facts, text, expected in cases["questions"]:
             found = search(context(place, facts), text)
