@@ -30,6 +30,9 @@ def fetch(path, url, expected):
         return
     partial = path.with_suffix(path.suffix + ".part")
     for attempt in range(5):
+        if verified(partial):
+            partial.replace(path)
+            return
         offset = partial.stat().st_size if partial.exists() else 0
         try:
             print("Downloading", path.name, "from byte", offset, flush=True)

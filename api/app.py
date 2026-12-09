@@ -133,3 +133,6 @@ def metrics():
 
 from fastapi.staticfiles import StaticFiles
 app.mount('/assets',StaticFiles(directory=Path(__file__).resolve().parents[1]/'web'),name='assets')
+
+from api.spec import openapi
+app.openapi = openapi
