@@ -28,7 +28,7 @@ h1 { font-size: clamp(3rem, 7vw, 5.8rem); line-height: 1.08; max-width: 9ch }
 .spread {
   display: grid;
   grid-template-columns: minmax(0, .78fr) minmax(0, 1.35fr) minmax(0, 1.05fr);
-  grid-template-areas: "character situation chat";
+  grid-template-areas: "character chat situation";
   gap: clamp(.8rem, 1.5vw, 1.5rem);
   align-items: start;
   padding: 1.5rem 0;
@@ -59,7 +59,7 @@ ul { margin: 0; padding-left: 1.2rem }
 summary { cursor: pointer; color: var(--gold) }
 details[open] > p { margin-top: .6rem }
 #start { margin-top: 1.25rem }
-#journal { max-height: 48vh; overflow-y: auto }
+#journal { max-height: 60vh; overflow-y: auto }
 .entry { padding: .8rem .25rem }
 .entry + .entry, #journal:not(:empty) + form { border-top: 1px solid var(--line) }
 .entry p { margin: .35rem 0 }
@@ -81,11 +81,11 @@ output { color: var(--gold); position: sticky; bottom: 0; background: #16262b }
 footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .85rem }
 footer a { color: var(--muted) }
 @media (max-width: 960px) {
-  .spread { grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr); grid-template-areas: "character situation" "chat chat" }
+  .spread { grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr); grid-template-areas: "chat chat" "character situation" }
 }
 @media (max-width: 640px) {
   #welcome, .spread { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: .5rem 0 }
-  .spread { grid-template-areas: "situation" "character" "chat" }
+  .spread { grid-template-areas: "chat" "situation" "character" }
   #welcome { padding-top: 1.5rem }
 }
 .game-picker { max-width: 22rem }
@@ -101,10 +101,13 @@ body[data-story="backrooms"] {
 }
 body[data-story="backrooms"] .situation { background: #373627; border-color: #928762 }
 body[data-story="backrooms"] :is(button:not(.primary),select,input,textarea) { background: #28291e }
-body::after {
-  content: ""; position: fixed; inset: 0; z-index: 4; pointer-events: none;
-  background: #070805; opacity: 0; transition: opacity .16s ease;
+
+.chat { transition: background-color .32s ease, box-shadow .32s ease }
+.chat.scene-transition { background-color: #11130f; box-shadow: inset 0 0 3rem #080907aa }
+.chat .entry, .chat #move { transition: opacity .32s ease }
+.chat.scene-transition .entry:not(.reading-event), .chat.scene-transition #move { opacity: .46 }
+.chat .scene-entry:has(h3:empty) { visibility: hidden }
+.chat .reading-event .scene-entry { font-size: 1.1rem; line-height: 1.7 }
+@media (prefers-reduced-motion: reduce) {
+  .chat, .chat .entry, .chat #move { transition: none }
 }
-body.scene-transition::after { opacity: .73 }
-.scene-transition .situation { position: relative; z-index: 5; box-shadow: 0 0 2rem #10110880 }
-@media (prefers-reduced-motion: reduce) { body::after { display: none } }

@@ -71,7 +71,7 @@ function decision(t,op,title,edit=false) {
   })
   return b
 }
-function entry(t, animate, onFrame) {
+function entry(t, animate, onFrame, changedScene) {
   const parts=[]
   const e=node('section','','entry')
   e.append(node('span',t.input.mode==='action'?'Действие':'Вопрос','meta'),node('p',t.input.text))
@@ -79,23 +79,29 @@ function entry(t, animate, onFrame) {
     e.append(node('strong',t.proposal.label+(t.proposal.dc===null?' · без броска':' · сложность '+t.proposal.dc)),node('br',''),
       decision(t,'confirm','Подтвердить'),decision(t,'cancel','Исправить',true),decision(t,'cancel','Отменить'))
   }
-  if(t.outcome && t.outcome.die!==null) e.append(node('p','Бросок '+t.outcome.die+' + '+t.outcome.bonus+' = '+t.outcome.total+' · '+(t.outcome.success?'успех':'неудача')))
-  if(t.outcome?.effect.damage) e.append(node('p','Потеря здоровья: −'+t.outcome.effect.damage,'injury'))
+  function appendPart(text, cls) {
+    const element=node('p',animate?'':text,cls)
+    e.append(element)
+    if(animate) parts.push([element,text])
+  }
+  if(t.status==='narrated' && t.outcome?.die!=null) appendPart('Бросок '+t.outcome.die+' + '+t.outcome.bonus+' = '+t.outcome.total+' · '+(t.outcome.success?'успех':'неудача'))
+  if(t.status==='narrated' && t.outcome?.effect.damage) appendPart('Потеря здоровья: −'+t.outcome.effect.damage,'injury')
   const statuses={queued:'Мастер обдумывает реплику…',applied:'Мастер описывает исход…',cancelled:'Действие отменено',stale:'Мир изменился. Отправьте реплику заново.',failed:'Ответ не получен. Попробуйте ещё раз.'}
   const reply=t.text || t.answer?.text
   const response=node('p',animate && reply?'':reply || statuses[t.status] || '')
   e.append(response)
   if(animate && reply) parts.push([response,reply])
-  const arrival=t.outcome?.scene_entry
+  const arrival=t.outcome?.scene_entry || changedScene
   if(arrival && t.status==='narrated'){
     const fragment=node('section','','scene-entry')
     const description=node('p',animate?'':arrival.description)
-    fragment.append(node('h3',arrival.title),description)
-    if(animate) parts.push([description,arrival.description])
+    const title=node('h3',animate?'':arrival.title)
+    fragment.append(title,description)
+    if(animate) parts.push([title,arrival.title],[description,arrival.description])
     e.append(fragment)
   }
   if(t.answer?.sources.length) e.append(node('small','Источники: '+t.answer.sources.join(', '),'meta'))
-  if(parts.length) reveal(parts,{onFrame})
+  if(parts.length) reveal(parts,{onFrame,scene:!!arrival})
   e.dataset.status=t.status; e.dataset.turn=t.turn_id
   return e
 }
@@ -144,22 +150,31 @@ async function refresh() {
       if(follow) journal.scrollTop=journal.scrollHeight
     }
     journal.onscroll=()=>{follow=journal.scrollHeight-journal.scrollTop-journal.clientHeight<24}
+    const heading=v.ending || v.title
+    const key=JSON.stringify([heading,v.description])
+    el('scene').textContent=heading
+    el('description').textContent=v.description
+    if(opening && world.version===0){
+      const intro=node('section','','entry')
+      const parts=[]
+      for(const [tag,text] of [['p',v.briefing],['h3',heading],['p',v.description]]){
+        if(!text) continue
+        const part=node(tag,animate?'':text)
+        intro.append(part)
+        parts.push([part,text])
+      }
+      journal.append(intro)
+      if(animate) reveal(parts,{scene:true,onFrame:scroll})
+    }
     for(const t of turns){
       const old=rowsById.get(t.turn_id)
       if(old?.dataset.status===t.status) continue
-      const next=entry(t,animate,scroll)
+      const changed=!opening && sceneKey!==key && t.status==='narrated' && t.base_version+1===world.version
+      const next=entry(t,animate,scroll,changed?{title:heading,description:v.description}:null)
       if(old) old.replaceWith(next)
       else journal.append(next)
     }
-    const heading=v.ending || v.title
-    const key=JSON.stringify([heading,v.description])
-    if(sceneKey!==key && (opening || !turns.some(t=>t.status==='applied'))){
-      sceneKey=key
-      const parts=[[el('scene'),heading],[el('description'),v.description]]
-      if(opening && freshRun===id && v.briefing) parts.unshift([el('briefing'),v.briefing])
-      if(animate) reveal(parts,{scene:true})
-      else for(const [element,text] of parts) element.textContent=text
-    }
+    if(!turns.some(t=>t.status==='applied')) sceneKey=key
     if(atEnd) journal.scrollTop=journal.scrollHeight
     el('move').hidden=!!state.ending
     if(turns.some(t=>['queued','applied'].includes(t.status))) timer=setTimeout(refresh,1000)
