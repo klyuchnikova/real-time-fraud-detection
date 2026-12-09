@@ -285,6 +285,10 @@
         },
         "state": {
           "$ref": "#/$defs/State"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "required": [
@@ -292,7 +296,8 @@
         "adventure",
         "revision",
         "version",
-        "state"
+        "state",
+        "user_id"
       ],
       "additionalProperties": false
     },
@@ -913,6 +918,44 @@
         "message"
       ],
       "additionalProperties": false
+    },
+    "Credentials": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "username": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{3,32}$"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128,
+          "writeOnly": true
+        }
+      },
+      "required": [
+        "username",
+        "password"
+      ]
+    },
+    "Account": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "username": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{3,32}$"
+        }
+      },
+      "required": [
+        "user_id",
+        "username"
+      ]
     }
   }
 }

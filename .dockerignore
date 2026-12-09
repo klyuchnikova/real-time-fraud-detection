@@ -1,0 +1,7 @@
+**
+!api/
+!api/app.py
+!api/requirements.txt
+!api/Dockerfile
+!web/
+!web/index.html

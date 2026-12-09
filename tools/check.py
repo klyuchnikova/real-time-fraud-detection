@@ -67,8 +67,11 @@ for path, methods in api['paths'].items():
     for method, op in methods.items():
         ops.append(op['operationId'])
         assert {k[1:-1] for k in path.split('/') if k.startswith('{')} == {p['name'] for p in op['parameters'] if p['in'] == 'path'}
-        assert any(p['name'] == 'Idempotency-Key' for p in op['parameters']) == (method == 'post')
+        assert any(p['name'] == 'Idempotency-Key' for p in op['parameters']) == (method == 'post' and path.startswith('/runs'))
         for body in [*op['responses'].values(), *([op['requestBody']] if 'requestBody' in op else [])]:
+            if 'content' not in body:
+                assert op['operationId'] == 'logout'
+                continue
             link = body['content']['application/json']['schema']['$ref']
             file, name = link.split('#/$defs/')
             assert name in read(root / 'api' / file)['$defs']

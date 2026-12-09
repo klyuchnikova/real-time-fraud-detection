@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Погасший маяк · Аккаунт</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#14252a;color:#f1eee1;font:17px/1.5 system-ui}main{max-width:29rem;margin:10vh auto;padding:2rem}h1{font:2.6rem Georgia,serif}label{display:block;margin:1rem 0}input,button,select{font:inherit;border:1px solid #9db0ac;border-radius:.35rem;padding:.5rem}input{display:block;width:100%}button{background:#efd397;cursor:pointer}output{display:block;margin-top:1rem}
+</style><main><h1>Погасший маяк</h1>
+<form id="auth"><select aria-label="Режим" id="mode"><option value="login">Вход</option><option value="register">Регистрация</option></select>
+<label>Имя игрока<input id="nameField" autocomplete="username" required pattern="[a-z0-9_]{3,32}" title="3–32 знака: a–z, цифры и подчёркивание"></label>
+<label>Пароль<input id="pass" type="password" minlength="10" maxlength="128" required autocomplete="current-password"></label>
+<button>Войти</button></form>
+<section id="profile" hidden><p id="player"></p><button id="leave">Выйти</button></section>
+<output id="notice" role="status"></output></main>
+<script>
+const el = id => document.getElementById(id)
+function show(user) {
+  el('auth').hidden = Boolean(user)
+  el('profile').hidden = !user
+  el('player').textContent = user ? 'Игрок · ' + user.username : ''
+  el('pass').value = ''
+}
+async function request(path, options) {
+  const res = await fetch('/auth/' + path, options)
+  if (!res.ok) throw new Error(({401:'Проверьте имя и пароль.',409:'Имя уже занято.',422:'Проверьте длину пароля и формат имени.'})[res.status] || 'Сервис временно недоступен.')
+  return res.status === 204 ? null : res.json()
+}
+el('mode').onchange = () => {
+  const register = el('mode').value === 'register'
+  el('pass').autocomplete = register ? 'new-password' : 'current-password'
+  el('auth').querySelector('button').textContent = register ? 'Создать аккаунт' : 'Войти'
+  el('notice').textContent = register ? 'Имя: 3–32 знака (a–z, цифры, _). Пароль: от 10 символов.' : ''
+}
+el('auth').onsubmit = async event => {
+  event.preventDefault()
+  try {
+    show(await request(el('mode').value,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:el('nameField').value,password:el('pass').value})}))
+    el('notice').textContent = ''
+  } catch (e) { el('notice').textContent = e.message }
+}
+el('leave').onclick = async () => {
+  try { await request('logout',{method:'POST'}); show(null) }
+  catch(e) { el('notice').textContent = e.message }
+}
+request('me').then(show).catch(() => show(null))
+</script></html>

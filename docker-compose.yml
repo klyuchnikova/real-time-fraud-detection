@@ -9,10 +9,23 @@ services:
     volumes:
       - beacon_data:/var/lib/postgresql/data
       - ./storage/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ./storage/002_accounts.sql:/docker-entrypoint-initdb.d/002_accounts.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U beacon -d beacon"]
       interval: 5s
       timeout: 3s
       retries: 12
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      POSTGRES_PASSWORD: local-beacon
+      SITE_ORIGIN: http://localhost:8080
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
 volumes:
   beacon_data:
