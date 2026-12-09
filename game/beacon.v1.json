@@ -1,0 +1,152 @@
+{
+  "id": "beacon",
+  "version": 1,
+  "items": [
+    "lockpick"
+  ],
+  "facts": [
+    "alarm",
+    "lens"
+  ],
+  "endings": [
+    "saved",
+    "late"
+  ],
+  "initial": {
+    "scene": "gate",
+    "items": [
+      "lockpick"
+    ],
+    "facts": [],
+    "dex": 2,
+    "ending": null
+  },
+  "scenes": [
+    {
+      "id": "gate",
+      "description": "У маяка заперта калитка. За оградой пахнет дымом.",
+      "actions": [
+        {
+          "id": "pick",
+          "target": "gate_lock",
+          "label": "Вскрыть замок калитки",
+          "item": "lockpick",
+          "requires": [],
+          "dc": 12,
+          "success": {
+            "scene": "hall",
+            "add_facts": [],
+            "ending": null
+          },
+          "failure": {
+            "scene": "hall",
+            "add_facts": [
+              "alarm"
+            ],
+            "ending": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "hall",
+      "description": "Лестница ведёт к погасшему фонарю.",
+      "actions": [
+        {
+          "id": "search",
+          "target": "cabinet",
+          "label": "Обыскать шкаф с линзами",
+          "item": null,
+          "requires": [],
+          "dc": 8,
+          "success": {
+            "scene": "tower",
+            "add_facts": [
+              "lens"
+            ],
+            "ending": null
+          },
+          "failure": {
+            "scene": "tower",
+            "add_facts": [],
+            "ending": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "tower",
+      "description": "Ветер раскачивает фонарь. Вдали гудит корабль.",
+      "actions": [
+        {
+          "id": "repair",
+          "target": "lamp",
+          "label": "Установить линзу",
+          "item": null,
+          "requires": [
+            "lens"
+          ],
+          "dc": 8,
+          "success": {
+            "scene": "tower",
+            "add_facts": [],
+            "ending": "saved"
+          },
+          "failure": {
+            "scene": "tower",
+            "add_facts": [],
+            "ending": "late"
+          }
+        },
+        {
+          "id": "signal",
+          "target": "bell",
+          "label": "Подать сигнал колоколом",
+          "item": null,
+          "requires": [],
+          "dc": 15,
+          "success": {
+            "scene": "tower",
+            "add_facts": [],
+            "ending": "saved"
+          },
+          "failure": {
+            "scene": "tower",
+            "add_facts": [],
+            "ending": "late"
+          }
+        }
+      ]
+    }
+  ],
+  "chunks": [
+    {
+      "id": "check",
+      "text": "Брось d20 и прибавь ловкость. Равенство сложности означает успех.",
+      "scene": null,
+      "requires": []
+    },
+    {
+      "id": "lock",
+      "text": "На калитке медный замок. Его можно вскрыть отмычкой.",
+      "scene": "gate",
+      "requires": []
+    },
+    {
+      "id": "watch",
+      "text": "Смотритель услышал, как взломали калитку.",
+      "scene": null,
+      "requires": [
+        "alarm"
+      ]
+    },
+    {
+      "id": "glass",
+      "text": "Найденная линза подходит к фонарю.",
+      "scene": "tower",
+      "requires": [
+        "lens"
+      ]
+    }
+  ]
+}

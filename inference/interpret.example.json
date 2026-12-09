@@ -1,0 +1,23 @@
+{
+  "prompt": "<|im_start|>system\nТы ведущий текстового приключения. Пиши по-русски. Выбери одну доступную пару action и target. Если подходящей пары нет или цель неоднозначна, верни clarify.<|im_end|>\n<|im_start|>user\n{\"choices\":[{\"action\":\"pick\",\"label\":\"Вскрыть замок калитки\",\"target\":\"gate_lock\"}],\"text\":\"Открываю калитку отмычкой\"}<|im_end|>\n<|im_start|>assistant\n",
+  "temperature": 0,
+  "cache_prompt": true,
+  "stream": true,
+  "n_predict": 96,
+  "json_schema": {
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {"action": {"const": "pick"}, "target": {"const": "gate_lock"}},
+        "required": ["action", "target"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {"clarify": {"type": "string", "minLength": 1}},
+        "required": ["clarify"],
+        "additionalProperties": false
+      }
+    ]
+  }
+}

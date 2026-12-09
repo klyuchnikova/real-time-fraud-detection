@@ -1,0 +1,15 @@
+{
+  "run_id": "00000000-0000-4000-8000-000000000001",
+  "adventure": "beacon",
+  "revision": 1,
+  "version": 0,
+  "state": {
+    "scene": "gate",
+    "items": [
+      "lockpick"
+    ],
+    "facts": [],
+    "dex": 2,
+    "ending": null
+  }
+}

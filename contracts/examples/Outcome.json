@@ -1,0 +1,11 @@
+{
+  "die": 14,
+  "bonus": 2,
+  "total": 16,
+  "success": true,
+  "effect": {
+    "scene": "hall",
+    "add_facts": [],
+    "ending": null
+  }
+}

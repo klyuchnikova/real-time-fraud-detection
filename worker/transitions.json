@@ -1,0 +1,11 @@
+[
+  {"from":"queued","event":"answered","to":"answered","changes_world":false},
+  {"from":"queued","event":"needs_detail","to":"clarify","changes_world":false},
+  {"from":"queued","event":"interpreted","to":"proposed","changes_world":false},
+  {"from":"queued","event":"version_changed","to":"stale","changes_world":false},
+  {"from":"queued","event":"attempts_exhausted","to":"failed","changes_world":false},
+  {"from":"proposed","event":"cancel","to":"cancelled","changes_world":false},
+  {"from":"proposed","event":"version_changed","to":"stale","changes_world":false},
+  {"from":"proposed","event":"confirm","to":"applied","changes_world":true},
+  {"from":"applied","event":"narration_saved","to":"narrated","changes_world":false}
+]

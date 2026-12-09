@@ -1,0 +1,18 @@
+{
+  "turn_id": "00000000-0000-4000-8000-000000000002",
+  "run_id": "00000000-0000-4000-8000-000000000001",
+  "base_version": 0,
+  "input": {
+    "mode": "action",
+    "text": "Открываю калитку отмычкой"
+  },
+  "status": "proposed",
+  "proposal": {
+    "choice": {
+      "action": "pick",
+      "target": "gate_lock"
+    },
+    "label": "Вскрыть замок калитки",
+    "dc": 12
+  }
+}
