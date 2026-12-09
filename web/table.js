@@ -1,13 +1,14 @@
+import {resetReveal, reveal} from './reveal.js'
 const el = id => document.getElementById(id)
 let epoch = 0, player = null, rid = null, timer, busy = false
-let displayedRun = null
+let displayedRun = null, sceneKey = null, freshRun = null, refreshNumber = 0
 const keys = new Map()
 const notice = text => {el('notice').textContent = text}
 const saved = () => el('adventure').value + '.run.' + player.user_id
 const selectionKey = () => 'table.adventure.' + player.user_id
 const stories = {
   beacon: {title:'Погасший маяк', revision:5, intro:'Из порта пришёл вызов по радио. В тумане к острову подходит шхуна.'},
-  backrooms: {title:'Backrooms · Нулевой этаж', revision:1, intro:'Часы в приёмной застряли на 18:01. Над стойкой зажёгся твой номер. Лифт за спиной уже исчез.'}
+  backrooms: {title:'Backrooms · Нулевой этаж', revision:2, intro:'Последняя доставка смены. Клиент ждёт с пиццей на подземной парковке, у лифта.'}
 }
 async function api(path, method='GET', body) {
   const headers = {}, signature = [player?.user_id,path,JSON.stringify(body)].join('|')
@@ -43,8 +44,9 @@ function session(user) {
   showAdventure()
 }
 function showAdventure(){
-  epoch++; clearTimeout(timer); displayedRun=null; rid=null
+  resetReveal(); sceneKey=null; freshRun=null; epoch++; clearTimeout(timer); displayedRun=null; rid=null
   const which=el('adventure').value, story=stories[which]
+  el('kind').value=which==='backrooms'?'action':'question'; el('kind').onchange()
   document.body.dataset.story=player?which:''
   document.title=el('table-title').textContent=player?story.title:'Игровой стол'
   el('sheet').replaceChildren(); el('journal').replaceChildren(); el('words').value=''
@@ -69,7 +71,8 @@ function decision(t,op,title,edit=false) {
   })
   return b
 }
-function entry(t) {
+function entry(t, animate, onFrame) {
+  const parts=[]
   const e=node('section','','entry')
   e.append(node('span',t.input.mode==='action'?'Действие':'Вопрос','meta'),node('p',t.input.text))
   if(t.proposal) {
@@ -79,33 +82,41 @@ function entry(t) {
   if(t.outcome && t.outcome.die!==null) e.append(node('p','Бросок '+t.outcome.die+' + '+t.outcome.bonus+' = '+t.outcome.total+' · '+(t.outcome.success?'успех':'неудача')))
   if(t.outcome?.effect.damage) e.append(node('p','Потеря здоровья: −'+t.outcome.effect.damage,'injury'))
   const statuses={queued:'Мастер обдумывает реплику…',applied:'Мастер описывает исход…',cancelled:'Действие отменено',stale:'Мир изменился. Отправьте реплику заново.',failed:'Ответ не получен. Попробуйте ещё раз.'}
-  e.append(node('p',t.text || t.answer?.text || statuses[t.status] || ''))
+  const reply=t.text || t.answer?.text
+  const response=node('p',animate && reply?'':reply || statuses[t.status] || '')
+  e.append(response)
+  if(animate && reply) parts.push([response,reply])
   const arrival=t.outcome?.scene_entry
-  if(arrival){
+  if(arrival && t.status==='narrated'){
     const fragment=node('section','','scene-entry')
-    fragment.append(node('h3',arrival.title),node('p',arrival.description))
+    const description=node('p',animate?'':arrival.description)
+    fragment.append(node('h3',arrival.title),description)
+    if(animate) parts.push([description,arrival.description])
     e.append(fragment)
   }
   if(t.answer?.sources.length) e.append(node('small','Источники: '+t.answer.sources.join(', '),'meta'))
+  if(parts.length) reveal(parts,{onFrame})
+  e.dataset.status=t.status; e.dataset.turn=t.turn_id
   return e
 }
 async function refresh() {
-  const active=epoch,id=rid
+  const active=epoch,id=rid, request=++refreshNumber
   clearTimeout(timer)
   if(!id) return
   try {
     const [world,turns]=await Promise.all([api('/runs/'+id),api('/runs/'+id+'/turns')])
-    if(active!==epoch || rid!==id) return
+    if(active!==epoch || rid!==id || request!==refreshNumber) return
     const state=world.state
     const v=world.view
     const latest=stories[world.adventure].revision
     el('start').hidden=!state.ending && world.revision>=latest
     el('start').textContent=world.revision<latest?'Начать новую редакцию':'Новое приключение'
-    el('scene').textContent=v.ending || v.title
-    el('description').textContent=v.description
+    const opening=displayedRun!==id
+    const animate=!opening || freshRun===id
+    if(opening){resetReveal();sceneKey=null;el('journal').replaceChildren()}
     el('hero').textContent=v.hero.name; el('role').textContent=v.hero.role; el('bio').textContent=v.hero.bio
     el('goal').textContent=v.hero.goal; el('mission').hidden=!!state.ending
-    el('briefing').textContent=v.briefing || ''; el('background').hidden=!v.briefing
+    if(opening) el('briefing').textContent=v.briefing || ''; el('background').hidden=!v.briefing
     if(displayedRun!==id){
       el('background').open=world.version===0
       el('reading').open=false
@@ -127,7 +138,28 @@ async function refresh() {
     el('note').textContent=v.reading || ''
     const journal=el('journal')
     const atEnd=journal.scrollHeight-journal.scrollTop-journal.clientHeight<24
-    journal.replaceChildren(...turns.map(entry))
+    const rowsById=new Map([...journal.children].map(row=>[row.dataset.turn,row]))
+    let follow=atEnd
+    const scroll=()=>{
+      if(follow) journal.scrollTop=journal.scrollHeight
+    }
+    journal.onscroll=()=>{follow=journal.scrollHeight-journal.scrollTop-journal.clientHeight<24}
+    for(const t of turns){
+      const old=rowsById.get(t.turn_id)
+      if(old?.dataset.status===t.status) continue
+      const next=entry(t,animate,scroll)
+      if(old) old.replaceWith(next)
+      else journal.append(next)
+    }
+    const heading=v.ending || v.title
+    const key=JSON.stringify([heading,v.description])
+    if(sceneKey!==key && (opening || !turns.some(t=>t.status==='applied'))){
+      sceneKey=key
+      const parts=[[el('scene'),heading],[el('description'),v.description]]
+      if(opening && freshRun===id && v.briefing) parts.unshift([el('briefing'),v.briefing])
+      if(animate) reveal(parts,{scene:true})
+      else for(const [element,text] of parts) element.textContent=text
+    }
     if(atEnd) journal.scrollTop=journal.scrollHeight
     el('move').hidden=!!state.ending
     if(turns.some(t=>['queued','applied'].includes(t.status))) timer=setTimeout(refresh,1000)
@@ -146,7 +178,7 @@ el('mode').onchange=()=>{
 }
 el('auth').onsubmit=e=>{e.preventDefault();action(async()=>session(await api('/auth/'+el('mode').value,'POST',{username:el('nameField').value,password:el('pass').value})))}
 el('leave').onclick=()=>action(async()=>{await api('/auth/logout','POST');session(null)})
-el('start').onclick=()=>action(async()=>{const r=await api('/runs','POST',{adventure:el('adventure').value});rid=r.run_id;localStorage.setItem(saved(),rid);await refresh()})
+el('start').onclick=()=>action(async()=>{const r=await api('/runs','POST',{adventure:el('adventure').value});rid=r.run_id;freshRun=rid;localStorage.setItem(saved(),rid);await refresh()})
 el('kind').onchange=()=>{el('words').placeholder=el('kind').value==='action'?'Что ты делаешь?':'Что ты хочешь узнать?'}
 el('move').onsubmit=e=>{e.preventDefault();action(async()=>{await api('/runs/'+rid+'/turns','POST',{mode:el('kind').value,text:el('words').value});el('words').value='';await refresh()})}
 api('/auth/me').then(session).catch(()=>session(null))

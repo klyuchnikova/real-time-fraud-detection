@@ -80,6 +80,35 @@ class ZeroFloor(unittest.TestCase):
             self.assertEqual(state["ending"], "lost")
             self.assertEqual(legal(game, state), [])
 
+    def test_signed_directions(self):
+        for room in game["scenes"]:
+            state = dict(game["initial"], scene=room["id"], facts=game["facts"])
+            for edge in room["exits"]:
+                for phrase in [
+                    edge["direction"],
+                    "Я пойду " + edge["direction"],
+                    edge["label"],
+                ]:
+                    options, semantic = candidates(phrase, game, state)
+                    self.assertFalse(semantic, phrase)
+                    self.assertEqual(
+                        [(a["id"], a["target"]) for a in options],
+                        [("go", edge["scene"])],
+                    )
+        for phrase in [
+            "в галерею",
+            "галерея",
+            "налево в галерею",
+            "иду по левому коридору",
+        ]:
+            self.assertEqual(
+                candidates(phrase, game, game["initial"])[0][0]["target"], "gallery"
+            )
+        _, gallery = play(game["initial"], "go", "gallery")
+        self.assertEqual(candidates("назад", game, gallery)[0][0]["target"], "lobby")
+        self.assertEqual(candidates("вперёд", game, gallery)[0], [])
+        self.assertIn("pizza", gallery["items"])
+
     def test_safe_and_unsafe_phrases(self):
         state = dict(game["initial"], scene="gallery")
         for phrase, action in [

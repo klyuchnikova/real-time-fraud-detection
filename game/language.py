@@ -68,10 +68,16 @@ def candidates(text, game, state):
                 for a in location["actions"]
             )
             or any(
-                phrase in (normalized(location["title"]), normalized(exit_["label"]))
+                route_words(phrase)
+                in (
+                    route_words(location["title"]),
+                    route_words(exit_["label"]),
+                    route_words(exit_.get("direction", "")),
+                )
                 for location in game["scenes"]
                 for exit_ in location["exits"]
             )
+            or route_words(phrase) in {"назад", "обратно", "налево", "направо", "прямо"}
         ):
             return [], False
         return available, True
@@ -116,7 +122,45 @@ def candidates(text, game, state):
     return [a for a in available if not mentioned or a["id"] in mentioned], True
 
 
+def route_words(text):
+    phrase = normalized(text)
+    phrase = re.sub(
+        r"^(?:я )?(?:(?:хочу|давай|решаю|выбираю) )?(?:(?:отправляюсь|сворачиваю|свернуть|шагаю|идти|идем|идемте|пошли|пойти|иду|пойду|пройти|пройду|прохожу|перейти|перехожу|возвращаюсь|вернуться|зайти|захожу|войти|вхожу|повернуть|поворачиваю|бегу|направляюсь)\s+)?(?:в сторону |в |во |через )?",
+        "",
+        phrase,
+    )
+    return {
+        "влево": "налево",
+        "слева": "налево",
+        "левый коридор": "налево",
+        "по левому коридору": "налево",
+        "вправо": "направо",
+        "справа": "направо",
+        "правый коридор": "направо",
+        "по правому коридору": "направо",
+        "вперед": "прямо",
+    }.get(phrase, phrase)
+
+
 def named_action(action, phrase):
+    if action["id"] == "go":
+        dest = route_words(phrase)
+        names = {
+            route_words(label)
+            for label in [action["label"], *action["aliases"]]
+            if label
+        }
+        title = normalized(action["aliases"][0])
+        names.add(title.split()[0])
+        destination = route_words(action["label"])
+        if title.startswith("галерея ") or title.startswith("приемная "):
+            names.add(destination + " " + title.split(" ", 1)[1])
+        parts = re.fullmatch(
+            r"(налево|направо|прямо|влево|вправо|вперед)\s*,?\s+в (.+)", dest
+        )
+        if parts:
+            return all(route_words(part) in names for part in parts.groups())
+        return bool(dest) and dest in names
     return any(
         normalized(label) == phrase
         for label in (action["label"], *action.get("aliases", []))

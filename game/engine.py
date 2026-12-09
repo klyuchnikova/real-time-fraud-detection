@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = json.loads((ROOT / "game/beacon.v2.json").read_text())
 ADVENTURE = json.loads((ROOT / "game/beacon.v5.json").read_text())
-BACKROOMS = json.loads((ROOT / "game/backrooms.v1.json").read_text())
+BACKROOMS = json.loads((ROOT / "game/backrooms.v2.json").read_text())
 ADVENTURES = {g["id"]: g for g in (ADVENTURE, BACKROOMS)}
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 
@@ -41,7 +41,20 @@ def legal(game, state):
                     id="go",
                     target=target,
                     label=passage["label"],
-                    aliases=[title],
+                    aliases=[
+                        title,
+                        passage.get(
+                            "direction",
+                            {"gallery": "налево", "exchange": "направо"}.get(target, "")
+                            if location["id"] == "lobby"
+                            else "",
+                        ),
+                        *(
+                            ["назад", "обратно"]
+                            if state.get("previous_scene") == target
+                            else []
+                        ),
+                    ],
                     item=None,
                     dc=None,
                     requires=passage["requires"],
@@ -105,6 +118,8 @@ def resolve(game, state, proposal, die):
             dict.fromkeys([*state["visited"], next_state["scene"]])
         )
     if next_state["scene"] != state["scene"]:
+        if "visited" in state:
+            next_state["previous_scene"] = state["scene"]
         location = view(game, next_state)
         outcome["scene_entry"] = dict(
             scene=next_state["scene"],
@@ -144,6 +159,13 @@ def view(game, state):
             if detail["fact"] in state["facts"]
         ]
     )
+    signs = [
+        f"{edge['direction'].capitalize()} — {scene(game, {'scene': edge['scene']})['title'].lower()}"
+        for edge in location.get("exits", [])
+        if "direction" in edge
+    ]
+    if signs:
+        description += " На указателе: " + "; ".join(signs) + "."
     if ending:
         condition = "Вахта окончена."
         description = game.get("ending_descriptions", {}).get(

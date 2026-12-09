@@ -50,6 +50,10 @@
             "pattern": "^[a-z][a-z0-9_]{0,63}$"
           },
           "uniqueItems": true
+        },
+        "previous_scene": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
         }
       },
       "required": [
@@ -282,6 +286,10 @@
                   "type": "string",
                   "pattern": "^[a-z][a-z0-9_]{0,63}$"
                 }
+              },
+              "direction": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [

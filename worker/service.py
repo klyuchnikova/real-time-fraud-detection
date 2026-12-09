@@ -166,7 +166,11 @@ def process(job, generator=generate, lookup=search):
                             select(game, world["state"], data["choices"][0]),
                             normalized(data["text"]),
                         )
-                        or (game["version"] >= 2 and used_item(data["text"]))
+                        or (
+                            game["id"] == "beacon"
+                            and game["version"] >= 2
+                            and used_item(data["text"])
+                        )
                     )
                 ):
                     output = {

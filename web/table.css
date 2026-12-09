@@ -101,3 +101,10 @@ body[data-story="backrooms"] {
 }
 body[data-story="backrooms"] .situation { background: #373627; border-color: #928762 }
 body[data-story="backrooms"] :is(button:not(.primary),select,input,textarea) { background: #28291e }
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 4; pointer-events: none;
+  background: #070805; opacity: 0; transition: opacity .16s ease;
+}
+body.scene-transition::after { opacity: .73 }
+.scene-transition .situation { position: relative; z-index: 5; box-shadow: 0 0 2rem #10110880 }
+@media (prefers-reduced-motion: reduce) { body::after { display: none } }
