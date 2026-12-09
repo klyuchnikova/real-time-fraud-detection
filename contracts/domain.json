@@ -37,6 +37,19 @@
               "type": "null"
             }
           ]
+        },
+        "hp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "visited": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "uniqueItems": true
         }
       },
       "required": [
@@ -95,6 +108,11 @@
           },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "damage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
         }
       },
       "required": [
@@ -152,6 +170,13 @@
           "$ref": "#/$defs/Effect"
         },
         "unless": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "aliases": {
           "type": "array",
           "items": {
             "type": "string",
@@ -234,6 +259,35 @@
             "required": [
               "fact",
               "description"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "exits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scene": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "requires": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                }
+              }
+            },
+            "required": [
+              "scene",
+              "label",
+              "requires"
             ],
             "additionalProperties": false
           }
@@ -502,6 +556,37 @@
             "briefing": {
               "type": "string",
               "minLength": 1
+            },
+            "exits": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "map": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "room": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "neighbors": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "required": [
+                  "room",
+                  "neighbors"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -1204,6 +1289,19 @@
         "user_id",
         "username"
       ]
+    },
+    "AdventureSelection": {
+      "type": "object",
+      "properties": {
+        "adventure": {
+          "enum": [
+            "beacon",
+            "backrooms"
+          ],
+          "default": "beacon"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

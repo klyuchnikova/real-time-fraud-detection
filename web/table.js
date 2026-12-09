@@ -3,7 +3,12 @@ let epoch = 0, player = null, rid = null, timer, busy = false
 let displayedRun = null
 const keys = new Map()
 const notice = text => {el('notice').textContent = text}
-const saved = () => 'beacon.run.' + player.user_id
+const saved = () => el('adventure').value + '.run.' + player.user_id
+const selectionKey = () => 'table.adventure.' + player.user_id
+const stories = {
+  beacon: {title:'Погасший маяк', revision:5, intro:'Из порта пришёл вызов по радио. В тумане к острову подходит шхуна.'},
+  backrooms: {title:'Backrooms · Нулевой этаж', revision:1, intro:'Часы в приёмной застряли на 18:01. Над стойкой зажёгся твой номер. Лифт за спиной уже исчез.'}
+}
 async function api(path, method='GET', body) {
   const headers = {}, signature = [player?.user_id,path,JSON.stringify(body)].join('|')
   if (method === 'POST' && path.startsWith('/runs')) {
@@ -23,21 +28,34 @@ async function api(path, method='GET', body) {
 }
 async function action(fn) {
   if(busy) return
-  busy=true; notice('')
-  try {await fn()} catch(e){notice(e.message)} finally {busy=false}
+  busy=true; el('adventure').disabled=true; notice('')
+  try {await fn()} catch(e){notice(e.message)} finally {busy=false; el('adventure').disabled=false}
 }
 function session(user) {
   epoch++; clearTimeout(timer); keys.clear(); player=user; rid=null
   el('welcome').hidden=!!user; el('table').hidden=!user; el('account').hidden=!user
   el('player').textContent=user?.username || ''; el('pass').value=''; el('journal').replaceChildren()
   el('sheet').replaceChildren(); el('reading').hidden=true; el('words').value=''; el('move').hidden=true
-  displayedRun=null
-  for(const id of ['hero','role','bio','goal','briefing','knowledge','note']) el(id).replaceChildren()
-  for(const id of ['mission','background','discoveries']) el(id).hidden=true
-  el('scene').textContent='Погасший маяк'; el('description').textContent='Из порта пришёл вызов по радио. В тумане к острову подходит шхуна.'
-  el('start').hidden=false; el('start').textContent='Начать приключение'
-  if(user) {rid=localStorage.getItem(saved()); if(rid) refresh()}
+  if(user){
+    const last=localStorage.getItem(selectionKey())
+    el('adventure').value=Object.hasOwn(stories,last)?last:localStorage.getItem('beacon.run.'+user.user_id)?'beacon':'backrooms'
+  }
+  showAdventure()
 }
+function showAdventure(){
+  epoch++; clearTimeout(timer); displayedRun=null; rid=null
+  const which=el('adventure').value, story=stories[which]
+  document.body.dataset.story=player?which:''
+  document.title=el('table-title').textContent=player?story.title:'Игровой стол'
+  el('sheet').replaceChildren(); el('journal').replaceChildren(); el('words').value=''
+  el('reading').hidden=true; el('move').hidden=true
+  for(const id of ['hero','role','bio','goal','briefing','knowledge','note']) el(id).replaceChildren()
+  for(const id of ['mission','background','discoveries','routes']) el(id).hidden=true
+  el('scene').textContent=story.title; el('description').textContent=story.intro
+  el('start').hidden=false; el('start').textContent='Начать приключение'
+  if(player) {rid=localStorage.getItem(saved()); if(rid) refresh()}
+}
+el('adventure').onchange=()=>{localStorage.setItem(selectionKey(),el('adventure').value); notice(''); showAdventure()}
 function node(tag,text,cls) {
   const n=document.createElement(tag); n.textContent=text; if(cls)n.className=cls; return n
 }
@@ -59,6 +77,7 @@ function entry(t) {
       decision(t,'confirm','Подтвердить'),decision(t,'cancel','Исправить',true),decision(t,'cancel','Отменить'))
   }
   if(t.outcome && t.outcome.die!==null) e.append(node('p','Бросок '+t.outcome.die+' + '+t.outcome.bonus+' = '+t.outcome.total+' · '+(t.outcome.success?'успех':'неудача')))
+  if(t.outcome?.effect.damage) e.append(node('p','Потеря здоровья: −'+t.outcome.effect.damage,'injury'))
   const statuses={queued:'Мастер обдумывает реплику…',applied:'Мастер описывает исход…',cancelled:'Действие отменено',stale:'Мир изменился. Отправьте реплику заново.',failed:'Ответ не получен. Попробуйте ещё раз.'}
   e.append(node('p',t.text || t.answer?.text || statuses[t.status] || ''))
   const arrival=t.outcome?.scene_entry
@@ -79,8 +98,9 @@ async function refresh() {
     if(active!==epoch || rid!==id) return
     const state=world.state
     const v=world.view
-    el('start').hidden=!state.ending && world.revision>=5
-    el('start').textContent=world.revision<5?'Начать новую редакцию':'Новое приключение'
+    const latest=stories[world.adventure].revision
+    el('start').hidden=!state.ending && world.revision>=latest
+    el('start').textContent=world.revision<latest?'Начать новую редакцию':'Новое приключение'
     el('scene').textContent=v.ending || v.title
     el('description').textContent=v.description
     el('hero').textContent=v.hero.name; el('role').textContent=v.hero.role; el('bio').textContent=v.hero.bio
@@ -93,8 +113,15 @@ async function refresh() {
     }
     el('knowledge').replaceChildren(...v.knowledge.map(f=>node('li',f)))
     el('discoveries').hidden=!v.knowledge.length
-    const rows=[['Состояние',v.condition],['Ловкость',(state.dex>=0?'+':'')+state.dex],
+    const rows=[['Состояние',v.condition],state.hp===undefined?['Ловкость',(state.dex>=0?'+':'')+state.dex]:['Здоровье',state.hp+' / 3'],
       ['В сумке',v.inventory.join(' · ') || 'Пусто']]
+    el('routes').hidden=!v.map
+    el('visited').replaceChildren(...(v.map || []).flatMap(room=>[node('dt',room.room),node('dd',room.neighbors.join(' · ') || 'Соседние комнаты пока не исследованы')]))
+    el('exits').replaceChildren(...(v.exits || []).map(label=>{
+      const b=node('button',label)
+      b.onclick=()=>{el('kind').value='action'; el('kind').onchange(); el('words').value=label; el('move').requestSubmit()}
+      return b
+    }))
     el('sheet').replaceChildren(...rows.flatMap(([label,value])=>[node('dt',label),node('dd',value)]))
     el('reading').hidden=!v.reading
     el('note').textContent=v.reading || ''
@@ -119,7 +146,7 @@ el('mode').onchange=()=>{
 }
 el('auth').onsubmit=e=>{e.preventDefault();action(async()=>session(await api('/auth/'+el('mode').value,'POST',{username:el('nameField').value,password:el('pass').value})))}
 el('leave').onclick=()=>action(async()=>{await api('/auth/logout','POST');session(null)})
-el('start').onclick=()=>action(async()=>{const r=await api('/runs','POST');rid=r.run_id;localStorage.setItem(saved(),rid);await refresh()})
+el('start').onclick=()=>action(async()=>{const r=await api('/runs','POST',{adventure:el('adventure').value});rid=r.run_id;localStorage.setItem(saved(),rid);await refresh()})
 el('kind').onchange=()=>{el('words').placeholder=el('kind').value==='action'?'Что ты делаешь?':'Что ты хочешь узнать?'}
 el('move').onsubmit=e=>{e.preventDefault();action(async()=>{await api('/runs/'+rid+'/turns','POST',{mode:el('kind').value,text:el('words').value});el('words').value='';await refresh()})}
 api('/auth/me').then(session).catch(()=>session(null))

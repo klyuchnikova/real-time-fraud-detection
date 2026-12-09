@@ -40,6 +40,16 @@
               }
             }
           }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../contracts/domain.json#/$defs/AdventureSelection"
+              }
+            }
+          }
         }
       }
     },

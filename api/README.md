@@ -4,7 +4,7 @@
 
 | Метод и путь | Что получает клиент |
 |---|---|
-| POST /runs | Новый Run для beacon v5 с version=0 |
+| POST /runs | Новый Run с version=0. Тело выбирает приключение: {"adventure":"backrooms"} или {"adventure":"beacon"}. По умолчанию запускается маяк |
 | GET /runs/{run_id} | Снимок персонажа и текущей сцены |
 | POST /runs/{run_id}/turns | Turn в статусе queued. В одной транзакции появляются ход и задание outbox |
 | GET /runs/{run_id}/turns | История по возрастанию seq, пустая история возвращает [] |

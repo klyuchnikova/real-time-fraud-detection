@@ -8,7 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from game.engine import ADVENTURE, resolve
+from game.engine import ADVENTURES, resolve
 from game.store import enqueue, run, turns
 from telemetry.events import span, parent, event, transitions
 
@@ -19,6 +19,11 @@ class Input(BaseModel):
     model_config = {"extra": "forbid"}
     mode: Literal["action", "question"]
     text: str = Field(min_length=1, max_length=1000)
+
+
+class AdventureSelection(BaseModel):
+    model_config = {"extra": "forbid"}
+    adventure: Literal["beacon", "backrooms"] = "beacon"
 
 
 def routes(database, current):
@@ -59,7 +64,13 @@ def routes(database, current):
             return JSONResponse(result, status_code=status)
 
     @router.post("/runs", status_code=201)
-    def create_run(request: Request, idempotency_key: UUID = Header()):
+    def create_run(
+        request: Request,
+        idempotency_key: UUID = Header(),
+        body: AdventureSelection | None = None,
+    ):
+        game = ADVENTURES[body.adventure if body else "beacon"]
+
         def create(c, uid, pair, record):
             rid = uuid4()
             c.execute(
@@ -67,14 +78,19 @@ def routes(database, current):
                 (
                     rid,
                     uid,
-                    ADVENTURE["id"],
-                    ADVENTURE["version"],
-                    json.dumps(ADVENTURE["initial"]),
+                    game["id"],
+                    game["version"],
+                    json.dumps(game["initial"]),
                 ),
             )
             return 201, run(c, rid, uid)[0]
 
-        return write(request, idempotency_key, create)
+        return write(
+            request,
+            idempotency_key,
+            create,
+            None if game["id"] == "beacon" else {"adventure": game["id"]},
+        )
 
     @router.get("/runs/{run_id}")
     def get_run(run_id: UUID, request: Request):

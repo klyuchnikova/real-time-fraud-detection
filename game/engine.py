@@ -4,6 +4,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = json.loads((ROOT / "game/beacon.v2.json").read_text())
 ADVENTURE = json.loads((ROOT / "game/beacon.v5.json").read_text())
+BACKROOMS = json.loads((ROOT / "game/backrooms.v1.json").read_text())
+ADVENTURES = {g["id"]: g for g in (ADVENTURE, BACKROOMS)}
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 
 
@@ -14,13 +16,40 @@ def scene(game, state):
 def legal(game, state):
     if state["ending"]:
         return []
-    return [
+    location = scene(game, state)
+    actions = [
         a
-        for a in scene(game, state)["actions"]
+        for a in location["actions"]
         if set(a["requires"]) <= set(state["facts"])
         and not set(a.get("unless", [])) & set(state["facts"])
         and a["item"] in [None, *state["items"]]
     ]
+    for passage in location.get("exits", []):
+        if set(passage["requires"]) <= set(state["facts"]):
+            target = passage["scene"]
+            title = scene(game, {"scene": target})["title"]
+            effect = dict(
+                scene=target,
+                add_facts=[],
+                ending=None,
+                narrations=[
+                    f"Ты переходишь в другую комнату. На двери табличка «{title}»."
+                ],
+            )
+            actions.append(
+                dict(
+                    id="go",
+                    target=target,
+                    label=passage["label"],
+                    aliases=[title],
+                    item=None,
+                    dc=None,
+                    requires=passage["requires"],
+                    success=effect,
+                    failure=effect,
+                )
+            )
+    return actions
 
 
 def select(game, state, choice):
@@ -63,6 +92,18 @@ def resolve(game, state, proposal, die):
         ending=effect["ending"],
         facts=sorted(set(state["facts"]).union(effect["add_facts"])),
     )
+    if "hp" in state:
+        next_state["hp"] = max(0, state["hp"] - effect.get("damage", 0))
+        if next_state["hp"] == 0:
+            next_state["ending"] = "lost"
+            outcome["effect"] = dict(
+                effect,
+                ending="lost",
+                narrations=[effect["narrations"][0] + " Свет гаснет окончательно."],
+            )
+        next_state["visited"] = list(
+            dict.fromkeys([*state["visited"], next_state["scene"]])
+        )
     if next_state["scene"] != state["scene"]:
         location = view(game, next_state)
         outcome["scene_entry"] = dict(
@@ -108,7 +149,25 @@ def view(game, state):
         description = game.get("ending_descriptions", {}).get(
             state["ending"], ending + "."
         )
+    extra = {}
+    if "hp" in state:
+        condition = ["Погиб", "Едва держишься", "Ранен", "Цел"][state["hp"]]
+        extra["exits"] = [a["label"] for a in legal(game, state) if a["id"] == "go"]
+        extra["map"] = [
+            dict(
+                room=location["title"],
+                neighbors=[
+                    scene(game, {"scene": edge["scene"]})["title"]
+                    for edge in location["exits"]
+                    if edge["scene"] in state["visited"]
+                    and set(edge["requires"]) <= set(state["facts"])
+                ],
+            )
+            for location in game["scenes"]
+            if location["id"] in state["visited"]
+        ]
     return dict(
+        **extra,
         **({"briefing": game["briefing"]} if "briefing" in game else {}),
         hero=game.get("hero", LEGACY["hero"]),
         condition=condition,

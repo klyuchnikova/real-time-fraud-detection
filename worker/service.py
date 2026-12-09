@@ -8,8 +8,15 @@ from jsonschema import ValidationError, validate
 from kafka import KafkaConsumer, KafkaProducer
 from prometheus_client import start_http_server
 
-from game.engine import DEFS, propose, scene, view
-from game.language import candidates, local_answer, clarification, normalized, used_item
+from game.engine import DEFS, propose, scene, select, view
+from game.language import (
+    candidates,
+    local_answer,
+    clarification,
+    named_action,
+    normalized,
+    used_item,
+)
 from game.store import run, turns
 from inference.client import generate
 from retrieval.search import search
@@ -155,8 +162,10 @@ def process(job, generator=generate, lookup=search):
                     kind == "interpret"
                     and len(data["choices"]) == 1
                     and (
-                        normalized(data["text"])
-                        == normalized(data["choices"][0]["label"])
+                        named_action(
+                            select(game, world["state"], data["choices"][0]),
+                            normalized(data["text"]),
+                        )
                         or (game["version"] >= 2 and used_item(data["text"]))
                     )
                 ):

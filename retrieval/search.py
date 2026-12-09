@@ -2,7 +2,7 @@ import json
 import os
 from functools import lru_cache
 
-from game.engine import ADVENTURE
+from game.engine import ADVENTURES
 from game.store import insert_game
 from storage.db import database
 from telemetry.events import span
@@ -45,7 +45,11 @@ def embed(texts):
 
 
 def index():
-    game = ADVENTURE
+    for game in ADVENTURES.values():
+        index_adventure(game)
+
+
+def index_adventure(game):
     vectors = embed(["passage: " + c["text"] for c in game["chunks"]])
     with database() as c:
         insert_game(c, game)

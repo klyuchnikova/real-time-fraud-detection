@@ -56,6 +56,25 @@ VAGUE = set(
 def candidates(text, game, state):
     phrase = normalized(text)
     available = legal(game, state)
+    if game["id"] == "backrooms":
+        exact = [a for a in available if named_action(a, phrase)]
+        if exact:
+            return exact, False
+        if (
+            not set(re.findall(r"[а-яa-z]+", phrase)) - VAGUE
+            or any(
+                named_action(a, phrase)
+                for location in game["scenes"]
+                for a in location["actions"]
+            )
+            or any(
+                phrase in (normalized(location["title"]), normalized(exit_["label"]))
+                for location in game["scenes"]
+                for exit_ in location["exits"]
+            )
+        ):
+            return [], False
+        return available, True
     item = used_item(text)
     if item and game["version"] >= 2:
         return [a for a in available if a["item"] == item], False
@@ -97,19 +116,42 @@ def candidates(text, game, state):
     return [a for a in available if not mentioned or a["id"] in mentioned], True
 
 
+def named_action(action, phrase):
+    return any(
+        normalized(label) == phrase
+        for label in (action["label"], *action.get("aliases", []))
+    )
+
+
 def local_answer(game, state, text, action=False):
     phrase = normalized(text)
     public = view(game, state)
     answer = None
     if LOOK.fullmatch(phrase):
         answer = public["description"]
-    elif re.search(NOTE, phrase) and (re.search(READ, phrase) or not action):
+    elif (
+        game["id"] == "beacon"
+        and re.search(NOTE, phrase)
+        and (re.search(READ, phrase) or not action)
+    ):
         answer = (
             public["reading"]
             or "У Ники сейчас нет записки или карточки, которую можно прочесть."
         )
     elif not action:
-        if re.search(OPTIONS, phrase):
+        if "exits" in public and re.search(
+            r"карт[ауеы]|куда|переход|соседн|где .*был", phrase
+        ):
+            answer = (
+                "Отсюда можно: "
+                + ", ".join(public["exits"])
+                + ". Посещены: "
+                + ", ".join(r["room"] for r in public["map"])
+                + "."
+            )
+        elif "hp" in state and re.search(r"жизн|здоров|хп|самочувств|состояни", phrase):
+            answer = f"{public['condition']}. Здоровье: {state['hp']} из 3."
+        elif re.search(OPTIONS, phrase):
             answer = (
                 "Можно осмотреться. Доступные действия: "
                 + "; ".join(public["actions"])
@@ -143,6 +185,16 @@ def local_answer(game, state, text, action=False):
 def clarification(game, state, text=""):
     public = view(game, state)
     place = public["title"] + ". "
+    if game["id"] == "backrooms":
+        if (
+            state["scene"] == "vestibule"
+            and "key" not in state["items"]
+            and re.search(r"ключ|двер|откр|отпер", normalized(text))
+        ):
+            return "На двери скважина с нулём. В сумке пока нет подходящего ключа. Можно вернуться в бассейн."
+        return (
+            place + "Здесь можно: " + "; ".join(public["actions"]) + ". Что ты делаешь?"
+        )
     item = used_item(text)
     if item and game["version"] >= 2 and item not in state["items"]:
         place += "В сумке сейчас: " + ", ".join(public["inventory"]) + ". "

@@ -88,3 +88,16 @@ footer a { color: var(--muted) }
   .spread { grid-template-areas: "situation" "character" "chat" }
   #welcome { padding-top: 1.5rem }
 }
+.game-picker { max-width: 22rem }
+.game-picker select { margin-bottom: 0 }
+#routes { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem }
+#routes details { margin-top: .8rem }
+#visited { padding: .7rem .85rem 0; border-left: 1px solid var(--line) }
+#exits { display: flex; flex-wrap: wrap; gap: .45rem }
+.injury { color: #ffbf9b }
+body[data-story="backrooms"] {
+  --panel: #2a291e; --ink: #f5efd3; --muted: #cec6a0; --line: #686548; --gold: #f5d875;
+  background: repeating-linear-gradient(90deg, transparent 0 42px, #bba55009 42px 44px), radial-gradient(ellipse at 42% 0%, #55533b, transparent 65%), #212117;
+}
+body[data-story="backrooms"] .situation { background: #373627; border-color: #928762 }
+body[data-story="backrooms"] :is(button:not(.primary),select,input,textarea) { background: #28291e }
