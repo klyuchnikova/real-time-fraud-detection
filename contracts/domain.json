@@ -129,6 +129,13 @@
         "fatal_narration": {
           "type": "string",
           "minLength": 1
+        },
+        "remove_facts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          }
         }
       },
       "required": [
@@ -317,6 +324,19 @@
               "requires"
             ],
             "additionalProperties": false
+          }
+        },
+        "routes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Choice"},
+          "uniqueItems": true
+        },
+        "surfaces": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
           }
         }
       },
@@ -696,6 +716,9 @@
             "clarify"
           ],
           "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/Impression"
         }
       ]
     },
@@ -1328,6 +1351,37 @@
           "default": "beacon"
         }
       },
+      "additionalProperties": false
+    },
+    "Impression": {
+      "type": "object",
+      "properties": {
+        "surface": {
+          "type": "string",
+          "minLength": 1
+        },
+        "impression": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        }
+      },
+      "required": [
+        "surface",
+        "impression"
+      ],
+      "additionalProperties": false
+    },
+    "Transcription": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
       "additionalProperties": false
     }
   }

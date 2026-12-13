@@ -36,6 +36,21 @@ def wait(path, statuses):
     raise TimeoutError(path)
 
 
+def check_first_directions():
+    for text in ("поти пойти на лева", "пойти нелево"):
+        world = call("/runs", {"adventure": "backrooms"})
+        path = "/runs/" + world["run_id"]
+        turn = call(path + "/turns", {"mode": "action", "text": text})
+        uri = path + "/turns/" + turn["turn_id"]
+        proposal = wait(uri, ["proposed"])
+        assert proposal["base_version"] == 0
+        assert proposal["proposal"]["choice"] == {"action": "go", "target": "gallery"}
+        assert call(path)["state"]["scene"] == "lobby"
+        call(uri + "/confirm", {})
+        wait(uri, ["narrated"])
+        assert call(path)["state"]["scene"] == "gallery"
+
+
 def exercise():
     call(
         "/auth/register",
@@ -44,6 +59,7 @@ def exercise():
             "password": secrets.token_urlsafe(18),
         },
     )
+    check_first_directions()
     run = call("/runs", {})
     path = "/runs/" + run["run_id"]
 

@@ -3,8 +3,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = json.loads((ROOT / "game/beacon.v2.json").read_text())
-ADVENTURE = json.loads((ROOT / "game/beacon.v5.json").read_text())
-BACKROOMS = json.loads((ROOT / "game/backrooms.v4.json").read_text())
+ADVENTURE = json.loads((ROOT / "game/beacon.v6.json").read_text())
+BACKROOMS = json.loads((ROOT / "game/backrooms.v10.json").read_text())
 ADVENTURES = {g["id"]: g for g in (ADVENTURE, BACKROOMS)}
 DEFS = json.loads((ROOT / "contracts/domain.json").read_text())["$defs"]
 
@@ -70,6 +70,17 @@ def legal(game, state):
     return actions
 
 
+def relative_routes(game, state, actions):
+    if game["id"] != "backrooms" or game["version"] < 8 or state["ending"]:
+        return {}
+    passages = {a["target"]: a["label"] for a in actions if a["id"] == "go"}
+    entrance = passages.pop(state.get("previous_scene"), None)
+    return {
+        "Пойти назад": [entrance] if entrance else [],
+        "Пойти вперёд": list(passages.values()),
+    }
+
+
 def select(game, state, choice):
     return next(
         (
@@ -108,28 +119,27 @@ def resolve(game, state, proposal, die):
         scene=effect["scene"],
         items=[i for i in items if i not in effect.get("remove_items", [])],
         ending=effect["ending"],
-        facts=sorted(set(state["facts"]).union(effect["add_facts"])),
+        facts=sorted(
+            set(state["facts"])
+            .union(effect["add_facts"])
+            .difference(effect.get("remove_facts", []))
+        ),
     )
     if "hp" in state:
         next_state["hp"] = max(0, state["hp"] - effect.get("damage", 0))
         if next_state["hp"] == 0:
             next_state["ending"] = "lost"
-            outcome["effect"] = dict(
-                effect,
-                ending="lost",
-                narrations=[effect["narrations"][0] + " Свет гаснет окончательно."],
-            )
-        if (
-            "walked" in state
-            and next_state["hp"] == 0
-            and next_state["scene"] != state["scene"]
-        ):
-            next_state["scene"] = state["scene"]
-            outcome["effect"] = dict(
-                outcome["effect"],
-                scene=state["scene"],
-                narrations=[effect.get("fatal_narration", "Ты падаешь. Свет гаснет.")],
-            )
+            outcome["effect"] = dict(effect, ending="lost")
+            if game["version"] < 8:
+                fatal = (
+                    effect.get("fatal_narration")
+                    or effect["narrations"][0] + " Свет гаснет окончательно."
+                )
+                if "walked" in state and next_state["scene"] != state["scene"]:
+                    next_state["scene"] = state["scene"]
+                    outcome["effect"]["scene"] = state["scene"]
+                    fatal = effect.get("fatal_narration", "Ты падаешь. Свет гаснет.")
+                outcome["effect"]["narrations"] = [fatal]
         if "walked" in state and action["id"] == "go":
             path = ":".join(sorted([state["scene"], next_state["scene"]]))
             next_state["walked"] = list(dict.fromkeys([*state["walked"], path]))
@@ -138,8 +148,16 @@ def resolve(game, state, proposal, die):
         )
     if next_state["scene"] != state["scene"]:
         if "visited" in state:
-            next_state["previous_scene"] = state["scene"]
-        location = view(game, next_state)
+            if "walked" not in state or action["id"] == "go":
+                next_state["previous_scene"] = state["scene"]
+            else:
+                next_state.pop("previous_scene", None)
+        arrived = (
+            dict(next_state, ending=None)
+            if game["id"] == "backrooms" and game["version"] >= 8
+            else next_state
+        )
+        location = view(game, arrived)
         outcome["scene_entry"] = dict(
             scene=next_state["scene"],
             title=location["title"],
@@ -191,9 +209,25 @@ def view(game, state):
             state["ending"], ending + "."
         )
     extra = {}
+    available = legal(game, state)
     if "hp" in state:
-        condition = ["Погиб", "Едва держишься", "Ранен", "Цел"][state["hp"]]
-        extra["exits"] = [a["label"] for a in legal(game, state) if a["id"] == "go"]
+        exhausted = "Без сознания" if game["version"] >= 8 else "Погиб"
+        condition = [exhausted, "Едва держишься", "Ранен", "Цел"][state["hp"]]
+        if "routes" in location:
+            labels_by_choice = {(a["id"], a["target"]): a["label"] for a in available}
+            extra["exits"] = [
+                label
+                for route in location["routes"]
+                if (label := labels_by_choice.get((route["action"], route["target"])))
+            ]
+        else:
+            passages = [a for a in available if a["id"] == "go"]
+            extra["exits"] = [a["label"] for a in passages]
+            if game["version"] < 8 and any(a["target"] == state.get("previous_scene") for a in passages):
+                extra["exits"].append("Пойти назад")
+        for label, paths in relative_routes(game, state, available).items():
+            if len(paths) == 1 and label not in extra["exits"]:
+                extra["exits"].append(label)
         extra["map"] = [
             dict(
                 room=location["title"],
@@ -226,7 +260,7 @@ def view(game, state):
         description=description,
         inventory=[labels[i] for i in items],
         knowledge=[labels[f] for f in state["facts"] if f != "lens"],
-        actions=[a["label"] for a in legal(game, state)],
+        actions=[a["label"] for a in available],
         reading=game.get("note") if "note" in items else None,
         ending=ending,
     )

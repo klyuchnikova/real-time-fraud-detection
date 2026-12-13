@@ -3,7 +3,7 @@ import unittest
 from jsonschema import validate, ValidationError
 from game.engine import ADVENTURE as game, legal, propose, resolve
 from inference.client import output_schema, prompt
-from worker.service import payload
+from worker.service import interpret_action, payload
 
 
 class Rules(unittest.TestCase):
@@ -64,13 +64,42 @@ class Rules(unittest.TestCase):
         roll, stuck = act(found, "Пролезть под забором", 7)
         self.assertEqual(roll["scene_entry"]["scene"], "snag")
         self.assertIn("Застряла", view(game, stuck)["condition"])
-        self.assertEqual([a["id"] for a in legal(game, stuck)], ["free"])
+        self.assertEqual({a["id"] for a in legal(game, stuck)}, {"free", "call"})
         roll, hall = act(stuck, "Расстегнуть пряжку")
         self.assertIsNone(roll["die"])
         self.assertEqual(
             (hall["scene"], hall["items"]), ("hall", self.initial["items"])
         )
         self.assertEqual([a["id"] for a in legal(game, hall)], ["climb"])
+        rescue, helped = act(stuck, "Позвать механика на помощь")
+        self.assertIsNone(rescue["die"])
+        self.assertIn("Механик", rescue["effect"]["narrations"][0])
+        self.assertEqual(rescue["scene_entry"]["scene"], "hall")
+        self.assertEqual(helped, hall)
+
+    def test_intent_check_uses_the_same_visible_scene_as_action_selection(self):
+        state = dict(self.initial, scene="snag", facts=["gap", "delayed"])
+        data = payload("interpret", {"state": state}, game, {"input": {"text": "отцепить реминь"}})
+        requests = {}
+        label = "Отцепить ремень и выбраться"
+        helper = "Позвать механика на помощь"
+
+        def choose(kind, request):
+            requests[kind] = request
+            result = {"решение": label} if kind == "explore" else {"ходы": mentioned}
+            return result, {}
+
+        for mentioned in ([label], [], [helper], [label, helper]):
+            with self.subTest(mentioned=mentioned):
+                choice, _ = interpret_action(game, state, data, choose)
+                if mentioned == [label]:
+                    self.assertEqual(choice, {"action": "free", "target": "strap"})
+                else:
+                    self.assertIn("clarify", choice)
+        selection = requests["explore"]
+        self.assertIn("гвоздь", selection["situation"])
+        self.assertIn(helper, selection["options"])
+        self.assertEqual(requests["intent_check"], {**selection, "proposal": label})
 
     def test_pair_grammar(self):
         for facts, allowed in [([], ["signal"]), (["lens"], ["repair", "signal"])]:

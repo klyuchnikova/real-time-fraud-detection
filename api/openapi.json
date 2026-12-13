@@ -469,6 +469,47 @@
           }
         }
       }
+    },
+    "/speech/transcribe": {
+      "post": {
+        "operationId": "transcribeSpeech",
+        "parameters": [],
+        "summary": "Распознать реплику",
+        "requestBody": {
+          "required": true,
+          "description": "Моно, 16 кГц, signed PCM16 little-endian, от 0,1 до 20 секунд.",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Текст черновика",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../contracts/domain.json#/$defs/Transcription"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../contracts/domain.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "security": [

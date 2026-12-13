@@ -24,9 +24,14 @@ def unique(values):
     return set(values)
 
 
-game = read('game/beacon.v5.json')
+game = read('game/beacon.v6.json')
 validate('Adventure', game)
-validate('Adventure', read('game/backrooms.v4.json'))
+validate('Adventure', read('game/backrooms.v5.json'))
+validate('Adventure', read('game/backrooms.v6.json'))
+validate('Adventure', read('game/backrooms.v7.json'))
+validate('Adventure', read('game/backrooms.v8.json'))
+validate('Adventure', read('game/backrooms.v9.json'))
+validate('Adventure', read('game/backrooms.v10.json'))
 scenes = unique([s['id'] for s in game['scenes']])
 facts, items, endings = (unique(game[k]) for k in ('facts', 'items', 'endings'))
 state = game['initial']
@@ -74,6 +79,9 @@ for path, methods in api['paths'].items():
         for body in [*op['responses'].values(), *([op['requestBody']] if 'requestBody' in op else [])]:
             if 'content' not in body:
                 assert op['operationId'] == 'logout'
+                continue
+            if 'application/octet-stream' in body['content']:
+                assert op['operationId'] == 'transcribeSpeech' and body is op['requestBody']
                 continue
             link = body['content']['application/json']['schema']['$ref']
             file, name = link.split('#/$defs/')

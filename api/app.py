@@ -120,6 +120,32 @@ def logout(request: Request):
     return response
 
 
+@app.post("/speech/transcribe")
+async def dictate(request: Request):
+    from starlette.concurrency import run_in_threadpool
+    from speech.recognizer import MAX_SAMPLES, transcribe
+
+    def authenticate():
+        with database() as cursor:
+            current(cursor, request)
+
+    await run_in_threadpool(authenticate)
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(415, "expected_pcm16")
+    pcm = bytearray()
+    async for block in request.stream():
+        if len(pcm) + len(block) > 2 * MAX_SAMPLES:
+            raise HTTPException(413, "audio_too_long")
+        pcm.extend(block)
+    if len(pcm) < 3200 or len(pcm) % 2:
+        raise HTTPException(422, "invalid_audio")
+    try:
+        text = await run_in_threadpool(transcribe, pcm)
+    except FileNotFoundError:
+        raise HTTPException(503, "speech_model_unavailable")
+    return {"text": text}
+
+
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).resolve().parents[1] / "web/index.html")

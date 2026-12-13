@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  scrollbar-gutter: stable;
   --ink: #f5eedb;
   --muted: #adc4bf;
   --line: #496160;
@@ -37,13 +38,14 @@ h1 { font-size: clamp(3rem, 7vw, 5.8rem); line-height: 1.08; max-width: 9ch }
 .situation { grid-area: situation; background: #233a3c; border-color: #70837b }
 .chat { grid-area: chat }
 .panel { min-width: 0; overflow-wrap: anywhere }
-.panel > h2 {
+.panel > h2, .panel > summary {
   padding: .8rem 1.25rem;
   border-bottom: 1px solid var(--line);
   font: 600 .95rem/1.4 system-ui, sans-serif;
   color: var(--muted);
 }
-.situation > h2 { color: var(--gold) }
+.panel:not([open]) > summary { border-bottom: 0 }
+.situation > summary { color: var(--gold) }
 .panel-body { padding: clamp(1rem, 1.5vw, 1.5rem) }
 h3 { font-weight: normal; font-size: 1.65rem; line-height: 1.18 }
 #scene { font-size: clamp(2rem, 3.4vw, 3.5rem); margin-bottom: 1rem }
@@ -59,7 +61,8 @@ ul { margin: 0; padding-left: 1.2rem }
 summary { cursor: pointer; color: var(--gold) }
 details[open] > p { margin-top: .6rem }
 #start { margin-top: 1.25rem }
-#journal { max-height: 60vh; overflow-y: auto }
+#journal { max-height: 60vh; overflow-y: auto; scrollbar-gutter: stable }
+#scene-continue { position: relative; z-index: 11; margin-top: .6rem }
 .entry { padding: .8rem .25rem }
 .entry + .entry, #journal:not(:empty) + form { border-top: 1px solid var(--line) }
 .entry p { margin: .35rem 0 }
@@ -76,6 +79,21 @@ button { border: 1px solid var(--line); border-radius: 5px; background: #233b3d;
 .entry button { margin: .25rem .4rem .1rem 0 }
 button.primary { color: #212629; background: var(--gold); font-weight: 650 }
 button:disabled { opacity: .55 }
+#sound-toggle {
+  position: fixed;
+  right: max(.8rem, env(safe-area-inset-right));
+  bottom: max(.8rem, env(safe-area-inset-bottom));
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  box-shadow: 0 2px 10px #0005;
+}
+#sound-toggle[aria-pressed="true"] .muted, #sound-toggle[aria-pressed="false"] .waves { display: none }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
 output { color: var(--gold); position: sticky; bottom: 0; background: #16262b }
 footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .85rem }
@@ -93,8 +111,9 @@ footer a { color: var(--muted) }
 #routes { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem }
 #routes details { margin-top: .8rem }
 #visited { padding: .7rem .85rem 0; border-left: 1px solid var(--line) }
-#exits { display: flex; flex-wrap: wrap; gap: .45rem }
+#exits { margin-top: .6rem; display: flex; flex-wrap: wrap; gap: .45rem }
 .injury { color: #ffbf9b }
+.ending-title:not(:empty) { margin-top: .85rem; color: var(--gold) }
 body[data-story="backrooms"] {
   --panel: #2a291e; --ink: #f5efd3; --muted: #cec6a0; --line: #686548; --gold: #f5d875;
   background: repeating-linear-gradient(90deg, transparent 0 42px, #bba55009 42px 44px), radial-gradient(ellipse at 42% 0%, #55533b, transparent 65%), #212117;
@@ -102,12 +121,35 @@ body[data-story="backrooms"] {
 body[data-story="backrooms"] .situation { background: #373627; border-color: #928762 }
 body[data-story="backrooms"] :is(button:not(.primary),select,input,textarea) { background: #28291e }
 
-.chat { transition: background-color .32s ease, box-shadow .32s ease }
-.chat.scene-transition { background-color: #11130f; box-shadow: inset 0 0 3rem #080907aa }
-.chat .entry, .chat #move { transition: opacity .32s ease }
-.chat.scene-transition .entry:not(.reading-event), .chat.scene-transition #move { opacity: .46 }
-.chat .scene-entry:has(h3:empty) { visibility: hidden }
-.chat .reading-event .scene-entry { font-size: 1.1rem; line-height: 1.7 }
-@media (prefers-reduced-motion: reduce) {
-  .chat, .chat .entry, .chat #move { transition: none }
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgb(4 5 4 / 82%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
 }
+body.reading::after { opacity: 1 }
+.reading-event { position: relative; z-index: 11; background: var(--panel); border-radius: 5px }
+.chat .scene-entry:has(h3:empty) { visibility: hidden }
+.chat .scene-entry { font-size: 1.1rem; line-height: 1.7 }
+@media (prefers-reduced-motion: reduce) {
+  body::after { transition: none }
+}
+body[data-room] {
+  isolation: isolate;
+  --panel: rgb(29 29 22 / 91%);
+}
+body[data-room]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, #12120d20 15%, #0c0d0ba8 78%, #070806ed 100%), var(--room-cover) center / cover no-repeat, #212117;
+}
+body[data-room] header, body[data-room] footer { background-color: #1c1c16d9 }
+body[data-room] .situation { background-color: #29291fe8 }
+body[data-room] .game-picker { background-color: #202019e6; border-radius: 0 0 5px 5px; padding: .3rem .6rem }

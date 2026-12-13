@@ -1,6 +1,6 @@
 import re
 
-from game.engine import legal, view
+from game.engine import legal, relative_routes, view
 
 INTENTS = {
     "pick": (
@@ -36,6 +36,11 @@ def normalized(text):
     return " ".join(text.lower().replace("ё", "е").split()).strip(" .!?")
 
 
+def command_text(text):
+    phrase = " ".join(text.lower().split()).rstrip(".!")
+    return re.sub(r"^(?:я )?хочу(?: |, )(?!(?:ли|чтобы?|(?:я )?хочу)\b)", "", phrase)
+
+
 USE_ITEM = re.compile(
     r"(?:я )?(?:(?:хочу|попробую|пытаюсь) )?"
     r"(?:использовать|использую|применить|применю|применяю|воспользоваться|воспользуюсь) "
@@ -52,14 +57,104 @@ VAGUE = set(
     "я ну да ладно попробую ка пробую хочу сделать делаю сделаю делаем что нибудь то как не знаю действие действую давай просто это там".split()
 )
 
+COAT_NUMBERS = ("перв", "втор", "трет", "четверт", "пят")
+COATS_FROM_RIGHT = ("пятое", "четвёртое", "третье", "второе", "первое")
+GESTURES = {
+    "Подойти ближе": r"подой|подход|подкра|подобр|прибли|протис",
+    "Осмотреть": r"осмотр|осматр|рассмотр|рассматр|разгляд|посмотр|взгля|пригля",
+    "Прислушаться": r"слуш|прислуш|послуш|ухо|ухом",
+    "Понюхать": r"понюх|нюха|принюх|вдох",
+    "Потрогать": r"трог|потрог|каса|косну|прикас|прикосн|дотрон|дотраг|глаж|погла|щуп|ощуп|ладон|сжа|сжима",
+}
+
+
+def gestures(text):
+    phrase = normalized(text)
+    return [
+        label
+        for label, pattern in GESTURES.items()
+        if re.search(r"\b(?:" + pattern + ")", phrase)
+    ]
+
+
+def pocket_request(phrase):
+    match = re.fullmatch(
+        r"(?:я )?(?:(?:хочу|попробую|попытаться) )?"
+        r"(?:провер\w*|обыс\w*|обыщ\w*|пошар\w*|пороюсь|"
+        r"(?:за)?сун\w* руку|залез\w*|лезу) "
+        r"((?:(?:в|у|на|с|подкладк\w*|карман\w*|пальто|крючк\w*|слева|справа|"
+        r"перв\w*|втор\w*|трет\w*|четверт\w*|пят\w*|[1-5])\b\s*)+)",
+        phrase,
+    )
+    if not match:
+        return None
+    words = match[1].split()
+    positions = [
+        i
+        for i, root in enumerate(COAT_NUMBERS, 1)
+        if any(w.startswith(root) or w == str(i) for w in words)
+    ]
+    if len(positions) != 1:
+        return ""
+    number = 6 - positions[0] if "справа" in words else positions[0]
+    return f"coat_{number}"
+
+
+def action_aliases(action):
+    names = list(filter(None, action.get("aliases", [])))
+    if action["item"] == "lens":
+        names.append("Использовать линзу")
+    elif action["item"] == "lockpick":
+        names.append("Использовать отмычки")
+    coat = re.fullmatch(r"coat_([1-5])", action["target"])
+    if action["id"] == "search" and coat:
+        ordinal = COATS_FROM_RIGHT[int(coat[1]) - 1]
+        names.append(f"{ordinal} пальто справа")
+    return list(dict.fromkeys(names))
+
 
 def candidates(text, game, state):
+    text = command_text(text)
     phrase = normalized(text)
     available = legal(game, state)
     if game["id"] == "backrooms":
+        direction = relative_label(phrase)
+        if direction and (routes := relative_routes(game, state, available)):
+            paths = routes[direction]
+            if len(paths) != 1:
+                return [], False
+            return [a for a in available if a["id"] == "go" and a["label"] == paths[0]], False
         exact = [a for a in available if named_action(a, phrase)]
         if exact:
             return exact, False
+        if game["version"] >= 5 and not re.search(NEGATIVE, phrase):
+            if state["scene"] == "cloakroom":
+                pocket = pocket_request(phrase)
+                if pocket is not None:
+                    return [
+                        a
+                        for a in available
+                        if a["id"] == "search" and a["target"] == pocket
+                    ], False
+            if (
+                state["scene"] == "gallery"
+                and re.search(r"пригля|вгляд|разгляд|рассмотр|рассматр|осмотр", phrase)
+                and re.search(r"пятн|ботин|картин|последн.{0,12}холст", phrase)
+                and not re.search(
+                    r"издалек|издали|от порога|бел[а-я]+ (?:холст|картин)", phrase
+                )
+            ):
+                return [a for a in available if a["target"] == "canvas"], False
+            if (
+                state["scene"] == "cloakroom"
+                and re.search(r"карман|пальто", phrase)
+                and re.search(r"провер|обыс|пошар|порою|засун|залез", phrase)
+                and not re.search(
+                    r"перв|втор|трет|четверт|пят|крайн|последн|розетк|старик|слева|справа|\d",
+                    phrase,
+                )
+            ):
+                return [], False
         if (
             not set(re.findall(r"[а-яa-z]+", phrase)) - VAGUE
             or any(
@@ -124,12 +219,17 @@ def candidates(text, game, state):
 
 def route_words(text):
     phrase = normalized(text)
+    if phrase in {"вернуться", "возвращаюсь", "вернись", "повернуть обратно"}:
+        return "назад"
     phrase = re.sub(
-        r"^(?:я )?(?:(?:хочу|давай|решаю|выбираю) )?(?:(?:отправляюсь|сворачиваю|свернуть|шагаю|идти|идем|идемте|пошли|пойти|иду|пойду|пройти|пройду|прохожу|перейти|перехожу|возвращаюсь|вернуться|зайти|захожу|войти|вхожу|повернуть|поворачиваю|бегу|направляюсь)\s+)?(?:в сторону |в |во |через )?",
+        r"^(?:я )?(?:(?:хочу|давай|решаю|выбираю|попробую|попытаться) )?(?:(?:отправляюсь|сворачиваю|свернуть|шагаю|идти|идем|идемте|пошли|пойти|иду|пойду|пройти|пройду|прохожу|перейти|перехожу|возвращаюсь|вернуться|зайти|захожу|войти|вхожу|повернуть|поворачиваю|бегу|направляюсь)\s+)?(?:в сторону |в |во |через )?",
         "",
         phrase,
     )
     return {
+        "обратно": "назад",
+        "в предыдущую комнату": "назад",
+        "предыдущую комнату": "назад",
         "влево": "налево",
         "слева": "налево",
         "левый коридор": "налево",
@@ -151,7 +251,16 @@ def named_action(action, phrase):
             if label
         }
         title = normalized(action["aliases"][0])
-        names.add(title.split()[0])
+        if title.split() and title.split()[0] not in {
+            "к",
+            "в",
+            "на",
+            "за",
+            "по",
+            "вдоль",
+            "под",
+        }:
+            names.add(title.split()[0])
         destination = route_words(action["label"])
         if title.startswith("галерея ") or title.startswith("приемная "):
             names.add(destination + " " + title.split(" ", 1)[1])
@@ -167,8 +276,45 @@ def named_action(action, phrase):
     )
 
 
+def relative_label(text):
+    direction = route_words(command_text(text))
+    if direction in {"прямо", "дальше", "дальше по пути", "продолжить путь", "продолжу путь"}:
+        return "Пойти вперёд"
+    if direction == "назад":
+        return "Пойти назад"
+    return None
+
+
+def route_clarification(state, direction, paths):
+    if direction == "Пойти назад":
+        if state["scene"] == "laundry" and "photo" in state["facts"] and not state.get("previous_scene"):
+            return "Саша смотрит вверх. По гладкому жёлобу обратно не подняться."
+        return "Здесь нет обратного прохода."
+    if not paths:
+        return "Дальше прохода нет."
+    options = [p[:1].lower() + p[1:] for p in paths]
+    return "Куда пойти дальше — " + ", ".join(options[:-1]) + " или " + options[-1] + "?"
+
+
+ROUTE_HINT = "Пути из комнаты можно посмотреть в «Подсказке» на панели «Ситуация»."
+
+
+def action_summary(public):
+    if not public["actions"]:
+        return "Приключение завершено."
+    moves = [
+        label for label in public["actions"] if label not in public.get("exits", [])
+    ]
+    parts = ["Можно осмотреться."]
+    if moves:
+        parts.append("Доступные действия: " + "; ".join(moves) + ".")
+    if public.get("exits"):
+        parts.append(ROUTE_HINT)
+    return " ".join(parts)
+
+
 def local_answer(game, state, text, action=False):
-    phrase = normalized(text)
+    phrase = normalized(command_text(text) if action else text)
     public = view(game, state)
     answer = None
     if LOOK.fullmatch(phrase):
@@ -184,25 +330,17 @@ def local_answer(game, state, text, action=False):
         )
     elif not action:
         if "exits" in public and re.search(
-            r"карт[ауеы]|куда|переход|соседн|где .*был", phrase
+            r"\bкарт[ауеы]\b|куда|переход|соседн|где .*был", phrase
         ):
-            answer = (
-                "Отсюда можно: "
-                + ", ".join(public["exits"])
-                + ". Посещены: "
-                + ", ".join(r["room"] for r in public["map"])
-                + "."
-            )
+            answer = ROUTE_HINT
+            if re.search(r"карт|где .*был", phrase):
+                answer += (
+                    " Посещены: " + ", ".join(r["room"] for r in public["map"]) + "."
+                )
         elif "hp" in state and re.search(r"жизн|здоров|хп|самочувств|состояни", phrase):
             answer = f"{public['condition']}. Здоровье: {state['hp']} из 3."
         elif re.search(OPTIONS, phrase):
-            answer = (
-                "Можно осмотреться. Доступные действия: "
-                + "; ".join(public["actions"])
-                + "."
-                if public["actions"]
-                else "Приключение завершено."
-            )
+            answer = action_summary(public)
         elif re.search(r"инвентар|снаряж|сумк|с собой|вещи|в карман|предметы", phrase):
             answer = "В сумке: " + ", ".join(public["inventory"]) + "."
         elif re.search(
@@ -230,15 +368,36 @@ def clarification(game, state, text=""):
     public = view(game, state)
     place = public["title"] + ". "
     if game["id"] == "backrooms":
+        direction = relative_label(text)
+        if direction and (routes := relative_routes(game, state, legal(game, state))):
+            paths = routes[direction]
+            if len(paths) != 1:
+                return route_clarification(state, direction, paths)
+        if game["version"] < 8 and route_words(text) == "назад":
+            if state["scene"] == "laundry" and "photo" in state["facts"]:
+                return "Саша смотрит вверх. По гладкому жёлобу обратно не подняться."
+            return "Здесь нет обратного прохода."
         if (
             state["scene"] == "vestibule"
             and "key" not in state["items"]
             and re.search(r"ключ|двер|откр|отпер", normalized(text))
         ):
+            if game["version"] >= 5:
+                return "Дверь заперта. Чем Саша хочет попробовать её открыть?"
             return "На двери скважина с нулём. В сумке пока нет подходящего ключа. Можно отойти от двери."
-        return (
-            place + "Здесь можно: " + "; ".join(public["actions"]) + ". Что ты делаешь?"
-        )
+        if game["version"] >= 5:
+            if state["scene"] == "cloakroom":
+                pocket = pocket_request(normalized(text))
+                if pocket and pocket in state["facts"]:
+                    return "Этот карман уже вывернут. Какое другое пальто проверить?"
+                if pocket is not None or (
+                    re.search(r"карман|пальто", normalized(text))
+                    and re.search(r"обыс|провер|пошар", normalized(text))
+                ):
+                    return "Какое пальто проверить? Можно указать его место слева или примету."
+                return "В гардеробе можно подойти к столу, осмотреть стойки или проверить карман одного из пяти пальто. Что делает Саша?"
+            return place + "Что именно Саша хочет сделать?"
+        return place + "Что ты делаешь?"
     item = used_item(text)
     if item and game["version"] >= 2 and item not in state["items"]:
         place += "В сумке сейчас: " + ", ".join(public["inventory"]) + ". "

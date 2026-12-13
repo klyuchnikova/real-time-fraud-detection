@@ -1,9 +1,13 @@
+import json
 import unittest
 
 from jsonschema import validate
 
-from game.engine import BACKROOMS as game, DEFS, legal, propose, resolve, view
+from game.engine import ROOT, DEFS, legal, propose, resolve, view
 from game.language import candidates, local_answer
+
+
+game = json.loads((ROOT / "game/backrooms.v4.json").read_text())
 
 
 def play(state, action, target):

@@ -1,7 +1,7 @@
 {
   "run_id": "00000000-0000-4000-8000-000000000001",
   "adventure": "beacon",
-  "revision": 5,
+  "revision": 6,
   "version": 0,
   "state": {
     "scene": "gate",
